@@ -58,7 +58,6 @@ fun QrScannerView(
         factory = { ctx ->
             val previewView = PreviewView(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                implementationMode = PreviewView.ImplementationMode.COMPAT
             }
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
             cameraProviderFuture.addListener({

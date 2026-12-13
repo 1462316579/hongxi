@@ -78,6 +78,7 @@ fun DramaDetailScreen(
     onOpenComments: (Int, Int) -> Unit = { _, _ -> },
     viewModel: DramaDetailViewModel = viewModel(),
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val interactionRepo = remember { InteractionRepository() }
     var isFav by remember { mutableStateOf(false) }

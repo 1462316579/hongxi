@@ -6,6 +6,9 @@ import com.example.myandroidapp.data.model.HistoryItem
 import com.example.myandroidapp.data.session.AppUser
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class UserRepository {
     private val api get() = ApiClient.api
@@ -171,9 +174,10 @@ class UserRepository {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("无法读取图片")
         val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
         val fileName = "avatar_${System.currentTimeMillis()}.jpg"
+        val mediaType = mime.toMediaTypeOrNull() ?: "image/jpeg".toMediaType()
         val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
-            .addFormDataPart("file", fileName, okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime), bytes))
-            .addFormDataPart("avatar", fileName, okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime), bytes))
+            .addFormDataPart("file", fileName, bytes.toRequestBody(mediaType))
+            .addFormDataPart("avatar", fileName, bytes.toRequestBody(mediaType))
             .build()
 
         val endpoints = listOf("v1/user/avatar", "v1/upload/avatar", "v1/upload")

@@ -110,7 +110,7 @@ fun WatchRoomScreen(
             val source = detail.playList.firstOrNull()
             val ep = source?.episodes?.getOrNull(initialEpisodeIndex.coerceAtLeast(0)) ?: source?.episodes?.firstOrNull()
             val raw = ep?.url.orEmpty()
-            if (raw.isBlank()) return@runCatching
+            if (raw.isBlank()) return@runCatching ""
             dramaRepo.resolvePlayUrl(
                 rawUrl = raw,
                 from = source?.code.orEmpty(),

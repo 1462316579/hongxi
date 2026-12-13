@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myandroidapp.ui.icon.AppIcon
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -258,13 +260,12 @@ fun DramaFeedCard(
                 }
             }
             !isActive -> {
-                Icon(
+                AppIcon(
                     name = "play_arrow_rounded",
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(56.dp)
+                    size = 56.sp,
+                    modifier = Modifier.align(Alignment.Center)
                 )
             }
         }
@@ -318,6 +319,7 @@ fun DramaFeedCard(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FeedPlaybackSettingsSheet(
     currentSpeed: Float,

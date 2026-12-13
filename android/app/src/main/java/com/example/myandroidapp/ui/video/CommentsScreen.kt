@@ -135,7 +135,7 @@ private fun CommentCard(
     val content = o.str("content").ifBlank { o.str("comment_content") }
     val time = o.timeText()
     val uid = o.int("user_id")
-    val myId = SessionManager.user?.userId ?: 0
+    val myId = SessionManager.user?.id ?: 0
     val myName = SessionManager.user?.displayName.orEmpty()
     val canDelete = (myId > 0 && uid > 0 && myId == uid) || (myId == 0 && myName.isNotBlank() && myName == user)
 
