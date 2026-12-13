@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { UserRepository() }
     var account by remember { mutableStateOf("") }
@@ -39,10 +40,14 @@ fun RegisterScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
                 scope.launch {
                     runCatching {
                         repo.register(a, p)
-                        val user = repo.login(a, p)
-                        SessionManager.saveLogin(user)
-                    }.onSuccess { loading = false; onSuccess() }
-                        .onFailure { loading = false; error = it.message ?: "注册失败" }
+                    }.onSuccess { (token, user) ->
+                        SessionManager.saveLogin(context, token, user)
+                        loading = false
+                        onSuccess()
+                    }.onFailure {
+                        loading = false
+                        error = it.message ?: "注册失败"
+                    }
                 }
             }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                 Text(if (loading) "请稍候..." else "注册并登录")
