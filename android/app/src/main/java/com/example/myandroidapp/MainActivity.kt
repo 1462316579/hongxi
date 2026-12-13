@@ -314,6 +314,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenSchedule = { navController.navigate("schedule") },
                                 onOpenHistory = { navController.navigate("history") },
                                 onOpenWatchTogether = { navController.navigate("watchTogether") },
+                                onOpenCategories = { navController.navigate("categories") },
                             )
                         }
                         composable("search") {
@@ -378,7 +379,8 @@ class MainActivity : ComponentActivity() {
                         composable("downloads") {
                             DownloadScreen(
                                 onBack = { navController.popBackStack() },
-                                onPlayLocal = { path, title -> navController.navigate("localPlayer?path=${Uri.encode(path)}&title=${Uri.encode(title)}") }
+                                onPlayLocal = { path, title -> navController.navigate("localPlayer?path=${Uri.encode(path)}&title=${Uri.encode(title)}") },
+                                onOpenDetail = { taskId -> navController.navigate("downloadDetail/$taskId") }
                             )
                         }
                         composable("downloadDetail/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { backStackEntry ->

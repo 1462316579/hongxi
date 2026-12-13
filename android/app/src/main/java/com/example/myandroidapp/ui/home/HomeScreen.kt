@@ -39,6 +39,7 @@ fun HomeScreen(
     onOpenSchedule: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenWatchTogether: () -> Unit = {},
+    onOpenCategories: () -> Unit = {},
 ) {
     val api = remember { ApiClient.api }
     val gson = remember { Gson() }
@@ -225,10 +226,10 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            QuickAction("分类", "tune_rounded", onOpenCategories, Modifier.weight(1f))
                             QuickAction("排行", "stars_rounded", onOpenRanking, Modifier.weight(1f))
                             QuickAction("直播", "live_tv_rounded", onOpenLive, Modifier.weight(1f))
                             QuickAction("排期", "task_alt_rounded", onOpenSchedule, Modifier.weight(1f))
-                            QuickAction("搜索", "search_rounded", onOpenSearch, Modifier.weight(1f))
                         }
                     }
                     item {

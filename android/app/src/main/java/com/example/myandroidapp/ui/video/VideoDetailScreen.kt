@@ -238,6 +238,17 @@ fun VideoDetailScreen(
                         }, label = { Text("倍速") }, leadingIcon = { AppIcon("tune_rounded", contentDescription = null, size = 16.sp) })
                         AssistChip(onClick = { android.widget.Toast.makeText(context, "弹幕功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("弹幕") }, leadingIcon = { AppIcon("subtitles_rounded", contentDescription = null, size = 16.sp) })
                         AssistChip(onClick = { android.widget.Toast.makeText(context, "投屏功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("投屏") }, leadingIcon = { AppIcon("cast_connected_rounded", contentDescription = null, size = 16.sp) })
+                        AssistChip(onClick = {
+                            val act = context as? android.app.Activity
+                            if (act != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                val params = android.app.PictureInPictureParams.Builder()
+                                    .setAspectRatio(android.util.Rational(16, 9))
+                                    .build()
+                                runCatching { act.enterPictureInPictureMode(params) }
+                            } else {
+                                android.widget.Toast.makeText(context, "当前系统不支持画中画", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }, label = { Text("画中画") }, leadingIcon = { AppIcon("picture_in_picture_alt", contentDescription = null, size = 16.sp) })
                     }
                 }
                 item {
