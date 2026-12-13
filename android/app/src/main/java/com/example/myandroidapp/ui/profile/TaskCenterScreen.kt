@@ -56,7 +56,8 @@ fun TaskCenterScreen(onBack: () -> Unit) {
     }
 
     val context = LocalContext.current
-    Scaffold(topBar = { TopAppBar(title = { Text("任务中心") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("任务中心") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = {

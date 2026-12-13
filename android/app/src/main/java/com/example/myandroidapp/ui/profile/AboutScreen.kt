@@ -62,7 +62,8 @@ fun AboutScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("关于 / 版本") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("关于 / 版本") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("宏曦影视", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("版本名：${BuildConfig.VERSION_NAME}")

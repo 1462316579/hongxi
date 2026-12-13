@@ -20,7 +20,8 @@ fun ResetPasswordScreen(onBack: () -> Unit) {
     var msg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("重置密码") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("重置密码") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(account, { account = it }, label = { Text("账号/邮箱/手机号") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(code, { code = it }, label = { Text("验证码（如后端需要）") }, modifier = Modifier.fillMaxWidth())

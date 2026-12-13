@@ -45,7 +45,8 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenDrama: (Int) -> Unit) {
         load()
     }
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(title = { Text("我的收藏") }, navigationIcon = {
             IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
         })

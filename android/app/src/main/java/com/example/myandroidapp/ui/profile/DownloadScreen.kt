@@ -21,7 +21,8 @@ import java.io.File
 fun DownloadScreen(onBack: () -> Unit, onPlayLocal: (String, String) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val tasks = DownloadManager.tasks
-    Scaffold(topBar = { TopAppBar(title = { Text("下载管理") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("下载管理") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         if (tasks.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 Text("暂无下载任务\n（可在剧集详情页选择下载）")

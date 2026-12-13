@@ -110,6 +110,7 @@ fun WatchTogetherScreen(
     LaunchedEffect(Unit) { load() }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("一起看") },

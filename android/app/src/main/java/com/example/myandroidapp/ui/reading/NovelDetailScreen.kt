@@ -37,7 +37,8 @@ fun NovelDetailScreen(
             .onFailure { error = it.message; loading = false }
     }
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = {
             IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
         })

@@ -42,7 +42,8 @@ fun DeviceManagementScreen(onBack: () -> Unit) {
         if (!SessionManager.isLoggedIn) { msg = "请先登录"; loading = false } else load()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("登录设备管理") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("登录设备管理") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
             if (msg != null) Text(msg ?: "")
             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

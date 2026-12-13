@@ -55,7 +55,8 @@ fun CommentsScreen(vodId: Int, mid: Int = 13, onBack: () -> Unit) {
 
     LaunchedEffect(vodId, mid) { load(reset = true) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("评论") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("评论") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
             if (replyTo != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

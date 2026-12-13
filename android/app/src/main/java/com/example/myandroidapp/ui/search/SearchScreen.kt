@@ -46,7 +46,8 @@ fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("搜索") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("搜索") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
             OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("关键词") }, trailingIcon = { Button(onClick = { doSearch() }) { Text("搜索") } })
             Spacer(Modifier.height(12.dp))

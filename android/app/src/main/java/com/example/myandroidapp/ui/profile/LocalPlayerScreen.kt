@@ -31,7 +31,8 @@ fun LocalPlayerScreen(path: String, title: String = "本地播放", onBack: () -
     }
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } })
     }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).background(Color.Black)) {

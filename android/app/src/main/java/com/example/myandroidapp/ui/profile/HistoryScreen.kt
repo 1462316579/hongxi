@@ -54,7 +54,8 @@ fun HistoryScreen(onBack: () -> Unit, onOpenItem: (mid: Int, id: Int, episodeInd
 
     LaunchedEffect(Unit) { load() }
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(title = { Text("观看历史") }, navigationIcon = {
             IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
         }, actions = { TextButton(onClick = { load() }) { Text("刷新") } })

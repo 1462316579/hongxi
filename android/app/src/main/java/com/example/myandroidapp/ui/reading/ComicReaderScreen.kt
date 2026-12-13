@@ -151,7 +151,8 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
 
     val current = chapters.getOrNull(chapterIndex)
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(
             title = { Text(current?.name ?: title, maxLines = 1) },
             navigationIcon = { IconButton(onClick = { if (reading) { reading = false } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },

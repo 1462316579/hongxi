@@ -7,14 +7,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -72,7 +79,12 @@ class MainActivity : ComponentActivity() {
         ThemeStore.init(applicationContext)
         enableEdgeToEdge()
         setContent {
-            var dark by remember { mutableStateOf(ThemeStore.isDark()) }
+            val themeMode = ThemeStore.modePref
+            val dark = when (themeMode) {
+                com.example.myandroidapp.data.settings.ThemeModePref.DARK -> true
+                com.example.myandroidapp.data.settings.ThemeModePref.LIGHT -> false
+                com.example.myandroidapp.data.settings.ThemeModePref.SYSTEM -> isSystemInDarkTheme()
+            }
             var showSplash by remember { mutableStateOf(true) }
             MyAndroidAppTheme(darkTheme = dark) {
                 if (showSplash) {
@@ -83,7 +95,21 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = navBackStackEntry?.destination?.route
                 val showBottomBar = currentRoute in setOf("home", "drama", "novel", "comic", "profile")
 
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.background,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.background
+                                )
+                            )
+                        )
+                ) {
                 Scaffold(
+                    containerColor = Color.Transparent,
                     bottomBar = {
                         if (showBottomBar) {
                             NavigationBar {
@@ -282,6 +308,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenLive = { navController.navigate("live") },
                                 onOpenSchedule = { navController.navigate("schedule") },
                                 onOpenHistory = { navController.navigate("history") },
+                                onOpenWatchTogether = { navController.navigate("watchTogether") },
                             )
                         }
                         composable("search") {
@@ -359,7 +386,7 @@ class MainActivity : ComponentActivity() {
                         composable("changePassword") { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
                         composable("resetPassword") { ResetPasswordScreen(onBack = { navController.popBackStack() }) }
                         composable("devices") { DeviceManagementScreen(onBack = { navController.popBackStack() }) }
-                        composable("themeSettings") { ThemeSettingsScreen(onBack = { navController.popBackStack() }, onThemeChanged = { dark = it }) }
+                        composable("themeSettings") { ThemeSettingsScreen(onBack = { navController.popBackStack() }) }
                         composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
                         composable("history") {
                             HistoryScreen(
@@ -386,6 +413,7 @@ class MainActivity : ComponentActivity() {
                         composable("member") { MemberScreen(onBack = { navController.popBackStack() }) }
                         composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
                     }
+                }
                 }
                 }
             }

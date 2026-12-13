@@ -43,6 +43,7 @@ fun LoginScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(if (isRegister) "注册" else "登录") },

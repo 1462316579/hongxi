@@ -40,7 +40,8 @@ fun ScanTvLoginScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(topBar = {
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
         TopAppBar(
             title = { Text("扫码登录 TV") },
             navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },

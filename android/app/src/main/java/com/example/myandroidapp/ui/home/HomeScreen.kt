@@ -38,6 +38,7 @@ fun HomeScreen(
     onOpenLive: () -> Unit = {},
     onOpenSchedule: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenWatchTogether: () -> Unit = {},
 ) {
     val api = remember { ApiClient.api }
     val gson = remember { Gson() }
@@ -104,11 +105,10 @@ fun HomeScreen(
 
     val tabs = listOf(CategoryItem(typeId = 0, typeName = "推荐")) + categories
 
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
         // 顶部栏（贴近 maccms10-app 剧集页）
         Row(
@@ -277,6 +277,16 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+    }
+
+        FloatingActionButton(
+            onClick = onOpenWatchTogether,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ) {
+            AppIcon("group_rounded", contentDescription = "一起看")
         }
     }
 }

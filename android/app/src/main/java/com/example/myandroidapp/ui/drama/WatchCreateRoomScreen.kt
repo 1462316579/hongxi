@@ -117,6 +117,7 @@ fun WatchCreateRoomScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("创建一起看房间") },
