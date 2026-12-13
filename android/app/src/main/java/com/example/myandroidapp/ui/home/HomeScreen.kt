@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoItem
+import com.example.myandroidapp.ads.BannerAdView
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
 
@@ -58,6 +59,9 @@ fun HomeScreen(onOpenVideo: (Int) -> Unit, onOpenSearch: () -> Unit, onOpenRanki
             loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && hot.isEmpty() && latest.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { load() }) { Text("重试") } } }
             else -> LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    BannerAdView(modifier = Modifier.fillMaxWidth().height(60.dp))
+                }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(onClick = onOpenRanking, label = { Text("排行") })

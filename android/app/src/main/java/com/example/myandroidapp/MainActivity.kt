@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.myandroidapp.data.session.SessionManager
 import com.example.myandroidapp.data.settings.ThemeStore
+import com.example.myandroidapp.ads.SplashAdScreen
 import com.example.myandroidapp.ui.drama.DramaDetailScreen
 import com.example.myandroidapp.ui.drama.DramaScreen
 import com.example.myandroidapp.ui.drama.WatchCreateRoomScreen
@@ -72,7 +73,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             var dark by remember { mutableStateOf(ThemeStore.isDark()) }
+            var showSplash by remember { mutableStateOf(true) }
             MyAndroidAppTheme(darkTheme = dark) {
+                if (showSplash) {
+                    SplashAdScreen(onFinished = { showSplash = false })
+                } else {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -380,6 +385,7 @@ class MainActivity : ComponentActivity() {
                         composable("member") { MemberScreen(onBack = { navController.popBackStack() }) }
                         composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
                     }
+                }
                 }
             }
         }

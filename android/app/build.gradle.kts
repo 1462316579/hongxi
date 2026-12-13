@@ -45,6 +45,8 @@ android {
 }
 
 dependencies {
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -72,6 +74,16 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
+
+    // Adarea / YF SDK (1.2.5)
+    implementation("com.qq.e.union:union:4.712.1582")
+    implementation("com.pangle_beta.cn:mediation-sdk:7.3.0.7")
+    implementation("com.squareup.okhttp3:logging-interceptor:3.7.0")
+    implementation("com.google.code.gson:gson:2.8.5")
+    implementation("io.reactivex.rxjava2:rxjava:2.0.1")
+    implementation("io.reactivex.rxjava2:rxandroid:2.0.1")
+    implementation("androidx.appcompat:appcompat:1.2.0")
+    implementation("com.google.android.material:material:1.3.0")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

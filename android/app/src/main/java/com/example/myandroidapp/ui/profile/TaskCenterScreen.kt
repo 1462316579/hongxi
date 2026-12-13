@@ -15,6 +15,12 @@ import com.example.myandroidapp.data.session.SessionManager
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
+import com.example.myandroidapp.ads.AdManager
+import com.example.myandroidapp.ads.AdIds
+import com.yufeng.base.AdError
+import com.yufeng.listener.YFRewardAdListener
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +55,7 @@ fun TaskCenterScreen(onBack: () -> Unit) {
         load()
     }
 
+    val context = LocalContext.current
     Scaffold(topBar = { TopAppBar(title = { Text("任务中心") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -60,6 +67,22 @@ fun TaskCenterScreen(onBack: () -> Unit) {
                     }
                 }) { Text("签到") }
                 OutlinedButton(onClick = { load() }) { Text("刷新") }
+                OutlinedButton(onClick = {
+                    val activity = context as? Activity ?: return@OutlinedButton
+                    if (!AdManager.isReady(AdIds.REWARD_TASK)) {
+                        message = "激励广告未配置"
+                        return@OutlinedButton
+                    }
+                    AdManager.loadReward(activity, AdIds.REWARD_TASK, object : YFRewardAdListener {
+                        override fun onLoaded() {}
+                        override fun onExposure() {}
+                        override fun onError(p0: AdError?) { message = "广告加载失败：${p0?.code}" }
+                        override fun onClose() {}
+                        override fun onClick() {}
+                        override fun onReward(p0: MutableMap<String, Any>?) { message = "奖励已发放（请以服务端为准）" }
+                        override fun onVideoComplete() {}
+                    })
+                }) { Text("看广告") }
             }
             if (message != null) { Spacer(Modifier.height(8.dp)); Text(message ?: "", color = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.height(12.dp))

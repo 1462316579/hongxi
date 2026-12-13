@@ -28,6 +28,10 @@ import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoDetail
 import com.example.myandroidapp.data.repository.DramaRepository
 import com.example.myandroidapp.data.repository.InteractionRepository
+import com.example.myandroidapp.ads.AdManager
+import com.example.myandroidapp.ads.AdIds
+import com.yufeng.base.AdError
+import com.yufeng.listener.YFInterstitialAdListener
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +58,21 @@ fun VideoDetailScreen(
 
     val exoPlayer = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+    var adShown by remember { mutableStateOf(false) }
+    LaunchedEffect(detail?.vodId) {
+        val d = detail ?: return@LaunchedEffect
+        if (adShown) return@LaunchedEffect
+        val activity = context as? android.app.Activity ?: return@LaunchedEffect
+        if (!AdManager.isReady(AdIds.INTERSTITIAL_DETAIL)) return@LaunchedEffect
+        adShown = true
+        AdManager.loadInterstitial(activity, AdIds.INTERSTITIAL_DETAIL, object : YFInterstitialAdListener {
+            override fun onLoaded() {}
+            override fun onExposure() {}
+            override fun onError(p0: AdError?) {}
+            override fun onClose() {}
+            override fun onClick() {}
+        })
+    }
 
     LaunchedEffect(vodId) {
         loading = true; error = null
