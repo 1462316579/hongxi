@@ -90,13 +90,13 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("apps_rounded", contentDescription = "首页") },
+                                    icon = { AppIcon("movie_rounded", contentDescription = "首页") },
                                     label = { Text("首页") }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "drama",
                                     onClick = { navController.navigate("drama") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("live_tv_rounded", contentDescription = "短剧") },
+                                    icon = { AppIcon("theaters_rounded", contentDescription = "短剧") },
                                     label = { Text("短剧") }
                                 )
                                 NavigationBarItem(

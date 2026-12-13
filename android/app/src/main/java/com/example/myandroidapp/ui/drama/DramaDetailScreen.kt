@@ -133,7 +133,6 @@ fun DramaDetailScreen(
                 var showEpisodeSheet by remember { mutableStateOf(false) }
                 var showSourceSheet by remember { mutableStateOf(false) }
                 var isFullscreen by remember { mutableStateOf(false) }
-                val context = LocalContext.current
                 val activity = context as? Activity
 
                 // 同步 pager -> viewmodel
