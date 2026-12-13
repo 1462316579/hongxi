@@ -235,4 +235,28 @@ interface MaccmsApi {
 
     @GET("v1/comic/chapters")
     suspend fun getComicChapters(@Query("manga_id") mangaId: Int): JsonObject
+
+    // ---- 剧评/评分 ----
+    @GET("v1/score/list")
+    suspend fun getReviews(
+        @Query("vod_id") vodId: Int,
+        @Query("mid") mid: Int = 1,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+    ): JsonObject
+
+    @GET("v1/score/average")
+    suspend fun getScoreAverage(@Query("vod_id") vodId: Int, @Query("mid") mid: Int = 1): JsonObject
+
+    @GET("v1/score/details")
+    suspend fun getScoreDetails(@Query("vod_id") vodId: Int, @Query("mid") mid: Int = 1): JsonObject
+
+    @POST("v1/score/add")
+    suspend fun addReview(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @POST("v1/score/like")
+    suspend fun likeReview(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @POST("v1/score/report")
+    suspend fun reportReview(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
 }

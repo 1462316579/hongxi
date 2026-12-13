@@ -6,11 +6,11 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,23 +18,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.example.myandroidapp.ads.AdIds
+import com.example.myandroidapp.ads.AdManager
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoDetail
 import com.example.myandroidapp.data.repository.DramaRepository
 import com.example.myandroidapp.data.repository.InteractionRepository
-import com.example.myandroidapp.ads.AdManager
-import com.example.myandroidapp.ads.AdIds
+import com.example.myandroidapp.data.session.SessionManager
+import com.google.gson.JsonObject
 import com.yufeng.base.AdError
 import com.yufeng.listener.YFInterstitialAdListener
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VideoDetailScreen(
     vodId: Int,
@@ -44,8 +48,10 @@ fun VideoDetailScreen(
 ) {
     val context = LocalContext.current
     val repo = remember { DramaRepository() }
+    val api = remember { ApiClient.api }
     val interactionRepo = remember { InteractionRepository() }
     val scope = rememberCoroutineScope()
+
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<VideoDetail?>(null) }
@@ -55,9 +61,24 @@ fun VideoDetailScreen(
     var buffering by remember { mutableStateOf(false) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var isFav by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) } // 0详情 1评论 2剧评
+
+    // comments
+    var commentsLoading by remember { mutableStateOf(false) }
+    var comments by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var commentInput by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<Int?>(null) }
+    var replyName by remember { mutableStateOf("") }
+
+    // reviews
+    var reviewsLoading by remember { mutableStateOf(false) }
+    var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var reviewInput by remember { mutableStateOf("") }
+    var reviewScore by remember { mutableFloatStateOf(8f) }
 
     val exoPlayer = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+
     var adShown by remember { mutableStateOf(false) }
     LaunchedEffect(detail?.vodId) {
         val d = detail ?: return@LaunchedEffect
@@ -74,12 +95,48 @@ fun VideoDetailScreen(
         })
     }
 
+    fun loadComments() {
+        scope.launch {
+            commentsLoading = true
+            runCatching { api.getComments(vodId = vodId, mid = 1, page = 1, limit = 30) }
+                .onSuccess { res ->
+                    val list = when {
+                        res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                        res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    comments = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                }
+            commentsLoading = false
+        }
+    }
+
+    fun loadReviews() {
+        scope.launch {
+            reviewsLoading = true
+            runCatching { api.getReviews(vodId = vodId, mid = 1, page = 1, limit = 30) }
+                .onSuccess { res ->
+                    val list = when {
+                        res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                        res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    reviews = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                }
+            reviewsLoading = false
+        }
+    }
+
     LaunchedEffect(vodId) {
         loading = true; error = null
         runCatching { repo.fetchVideoDetail(vodId) }
             .onSuccess { detail = it; loading = false }
             .onFailure { error = it.message; loading = false }
         isFav = interactionRepo.isFavorite(vodId, 1)
+        loadComments()
+        loadReviews()
     }
 
     val sources = detail?.playList.orEmpty()
@@ -118,53 +175,227 @@ fun VideoDetailScreen(
         exoPlayer.prepare(); exoPlayer.playWhenReady = true
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(detail?.vodName ?: "视频详情", maxLines = 1) }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(detail?.vodName ?: "视频详情", maxLines = 1) },
+                navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
+                actions = {
+                    IconButton(onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
+                        context.startActivity(Intent.createChooser(shareIntent, "分享"))
+                    }) { AppIcon("share_rounded", contentDescription = "分享") }
+                }
+            )
+        }
+    ) { inner ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            error != null && detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { scope.launch { loading = true; error = null; runCatching { repo.fetchVideoDetail(vodId) }.onSuccess { detail = it; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } } }
+            error != null && detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { scope.launch { loading = true; error = null; runCatching { repo.fetchVideoDetail(vodId) }.onSuccess { detail = it; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } }
+            }
             detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("无数据") }
-            else -> Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
-                    AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
-                    if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-                    if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
+            else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(inner)) {
+                item {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
+                        if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+                        if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
+                    }
                 }
-                Column(Modifier.padding(16.dp)) {
-                    Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall) }
-                    if (detail!!.vodContent.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodySmall) }
-                    Spacer(Modifier.height(12.dp))
-                    if (sources.size > 1) {
-                        Text("播放源", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sources) { idx, s -> FilterChip(selected = idx == sourceIndex, onClick = { sourceIndex = idx; episodeIndex = 0 }, label = { Text(s.displayName) }) } }
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav } }) { Text(if (isFav) "已收藏" else "收藏") }
-                        OutlinedButton(onClick = { onOpenComments(vodId, 1) }) { Text("评论") }
-                        OutlinedButton(onClick = { onWatchTogether(vodId, detail!!.vodName) }) { Text("一起看") }
-                        OutlinedButton(onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》 $vodId")
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Text(listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
+                            ActionIcon(if (isFav) "favorite_rounded" else "star_outline_rounded", if (isFav) "已收藏" else "收藏") {
+                                scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                        }) { Text("分享") }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text("选集", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        episodes.forEachIndexed { idx, ep ->
-                            val selected = idx == episodeIndex
-                            Surface(shape = RoundedCornerShape(10.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable { episodeIndex = idx }) {
-                                Text(ep.name.ifBlank { "${idx + 1}" }, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                            ActionIcon("chat_bubble_outline_rounded", "评论") { tab = 1 }
+                            ActionIcon("group_rounded", "一起看") { onWatchTogether(vodId, detail!!.vodName) }
+                            ActionIcon("share_rounded", "分享") {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
+                                context.startActivity(Intent.createChooser(shareIntent, "分享"))
                             }
                         }
+                    }
+                }
+
+                item {
+                    TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+                        listOf("详情", "评论(${comments.size})", "剧评(${reviews.size})").forEachIndexed { i, t ->
+                            Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, maxLines = 1) })
+                        }
+                    }
+                }
+
+                when (tab) {
+                    0 -> {
+                        item {
+                            Column(Modifier.padding(16.dp)) {
+                                if (sources.size > 1) {
+                                    Text("播放源", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        itemsIndexed(sources) { idx, s ->
+                                            FilterChip(selected = idx == sourceIndex, onClick = { sourceIndex = idx; episodeIndex = 0 }, label = { Text(s.displayName) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                }
+                                Text("选集", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    episodes.forEachIndexed { idx, ep ->
+                                        val selected = idx == episodeIndex
+                                        Surface(shape = RoundedCornerShape(10.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable { episodeIndex = idx }) {
+                                            Text(ep.name.ifBlank { "${idx + 1}" }, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
+                                }
+                                if (detail!!.vodContent.isNotBlank()) {
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("简介", fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    1 -> {
+                        item {
+                            Column(Modifier.padding(16.dp)) {
+                                if (replyTo != null) {
+                                    Text("回复 @$replyName", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable { replyTo = null; replyName = "" })
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = commentInput,
+                                        onValueChange = { commentInput = it },
+                                        modifier = Modifier.weight(1f),
+                                        placeholder = { Text(if (replyTo != null) "回复评论..." else "说点什么...") },
+                                        maxLines = 3
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(onClick = {
+                                        val text = commentInput.trim()
+                                        if (text.isBlank()) return@Button
+                                        scope.launch {
+                                            runCatching {
+                                                api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
+                                            }.onSuccess {
+                                                commentInput = ""; replyTo = null; replyName = ""; loadComments()
+                                            }
+                                        }
+                                    }) { Text("发送") }
+                                }
+                            }
+                        }
+                        if (commentsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        items(comments, key = { "c-${it.hashCode()}-${it.get("comment_id")?.toString() ?: ""}" }) { c ->
+                            CommentRow(c = c, onReply = {
+                                replyTo = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt
+                                replyName = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                            }, onLike = {
+                                val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
+                                scope.launch { runCatching { api.likeComment(mapOf("comment_id" to id)) }; loadComments() }
+                            }, onDelete = {
+                                val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
+                                scope.launch { runCatching { api.deleteComment(mapOf("comment_id" to id)) }; loadComments() }
+                            })
+                        }
+                        if (!commentsLoading && comments.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无评论", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    }
+                    2 -> {
+                        item {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("评分：${reviewScore.toInt()} 分", fontWeight = FontWeight.Medium)
+                                Slider(value = reviewScore, onValueChange = { reviewScore = it }, valueRange = 1f..10f, steps = 8)
+                                OutlinedTextField(value = reviewInput, onValueChange = { reviewInput = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("写下你的剧评...") }, minLines = 2, maxLines = 4)
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = {
+                                    val text = reviewInput.trim()
+                                    if (text.isBlank()) return@Button
+                                    scope.launch {
+                                        runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
+                                            .onSuccess { reviewInput = ""; loadReviews() }
+                                    }
+                                }) { Text("发布剧评") }
+                            }
+                        }
+                        if (reviewsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        items(reviews, key = { "r-${it.hashCode()}-${it.get("review_id")?.toString() ?: it.get("comment_id")?.toString() ?: ""}" }) { r ->
+                            ReviewRow(r = r, onLike = {
+                                val id = r.get("review_id")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@ReviewRow
+                                scope.launch { runCatching { api.likeReview(mapOf("comment_id" to id, "dianzan" to true)) }; loadReviews() }
+                            })
+                        }
+                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无剧评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ActionIcon(icon: String, label: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+        AppIcon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, size = 22.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, onDelete: () -> Unit) {
+    val name = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: c.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
+    val content = c.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: c.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val time = c.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: c.get("time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val likes = c.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+    val uid = c.get("user_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+    val myId = SessionManager.user?.id ?: 0
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(content, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("点赞 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
+            Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onReply))
+            if (myId > 0 && uid == myId) {
+                Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
+            }
+        }
+    }
+    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+}
+
+@Composable
+private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
+    val name = r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
+    val content = r.get("review_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val score = r.get("score")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val likes = r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (score.isNotBlank()) Text("${score}分", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+        if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(content, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(6.dp))
+        Text("有用 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
+    }
+    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 }
