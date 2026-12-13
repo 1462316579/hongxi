@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,7 +29,7 @@ import com.example.myandroidapp.ui.icon.AppIcon
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     onOpenVideo: (Int) -> Unit,
@@ -160,16 +163,18 @@ fun HomeScreen(
                 ) {
                     if (banners.isNotEmpty()) {
                         item {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) {
-                                items(banners, key = { "banner-${it.vodId}-${it.vodPic}" }) { b ->
+                            val pagerState = rememberPagerState(pageCount = { banners.size })
+                            Column(modifier = Modifier.padding(top = 8.dp)) {
+                                HorizontalPager(
+                                    state = pagerState,
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    pageSpacing = 10.dp
+                                ) { page ->
+                                    val b = banners[page]
                                     Box(
                                         modifier = Modifier
-                                            .width(300.dp)
-                                            .height(160.dp)
+                                            .fillMaxWidth()
+                                            .height(170.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .clickable { if (b.vodId > 0) onOpenVideo(b.vodId) }
                                     ) {
@@ -192,6 +197,23 @@ fun HomeScreen(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                                         )
+                                    }
+                                }
+                                if (banners.size > 1) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        repeat(banners.size) { i ->
+                                            val active = pagerState.currentPage == i
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(horizontal = 3.dp)
+                                                    .size(if (active) 8.dp else 6.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
+                                            )
+                                        }
                                     }
                                 }
                             }
