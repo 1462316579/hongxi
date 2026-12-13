@@ -90,8 +90,8 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("movie_rounded", contentDescription = "首页") },
-                                    label = { Text("首页") }
+                                    icon = { AppIcon("tv_rounded", contentDescription = "剧集") },
+                                    label = { Text("剧集") }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "drama",

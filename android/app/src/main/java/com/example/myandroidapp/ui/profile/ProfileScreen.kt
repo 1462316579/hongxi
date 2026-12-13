@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,20 +50,23 @@ fun ProfileScreen(
     val loggedIn = SessionManager.isLoggedIn
     val repo = remember { UserRepository() }
     var customMenus by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var showSponsor by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         runCatching { repo.fetchCustomMenus() }.onSuccess { customMenus = it }
     }
 
-    val menus = listOf(
+    val quickActions = listOf(
+        MenuEntry("收藏", "favorite_rounded", onFavorites),
+        MenuEntry("任务", "task_alt_rounded", onTasks),
+        MenuEntry("下载", "download_rounded", onDownloads),
+        MenuEntry("设置", "settings_rounded", onSettings),
+    )
+
+    val menuList = listOf(
         MenuEntry("观看历史", "history_rounded", onHistory),
-        MenuEntry("我的收藏", "favorite_rounded", onFavorites),
         MenuEntry("我的点赞", "thumb_up_rounded", onLikes),
-        MenuEntry("下载管理", "download_rounded", onDownloads),
         MenuEntry("消息中心", "chat_bubble_outline_rounded", onMessages),
         MenuEntry("公告", "notifications_rounded", onNotices),
-        MenuEntry("任务中心", "task_alt_rounded", onTasks),
         MenuEntry("会员中心", "badge_outlined", onMember),
         MenuEntry("扫码登录TV", "photo_camera_outlined", onScanTv),
         MenuEntry("个人资料", "edit_outlined", onEditProfile),
@@ -71,7 +75,6 @@ fun ProfileScreen(
         MenuEntry("设备管理", "devices_rounded", onDevices),
         MenuEntry("主题设置", "brightness_6_rounded", onTheme),
         MenuEntry("关于版本", "info_outline_rounded", onAbout),
-        MenuEntry("设置", "settings_rounded", onSettings),
     )
 
     Column(
@@ -80,90 +83,142 @@ fun ProfileScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .padding(16.dp)
     ) {
-        Text("我的", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
+        // 顶部栏
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("我的", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onScanTv) { AppIcon("photo_camera_outlined", contentDescription = "扫码", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onTheme) { AppIcon("brightness_6_rounded", contentDescription = "主题", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onMessages) { AppIcon("notifications_rounded", contentDescription = "消息", tint = MaterialTheme.colorScheme.onSurface) }
+        }
 
-        Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+        // 用户卡片
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    AppIcon("person_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Box(
+                    modifier = Modifier.size(60.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon("person_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 30.sp)
                 }
                 Spacer(Modifier.size(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = if (loggedIn) user?.displayName.orEmpty() else "未登录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (loggedIn) user?.displayName.orEmpty() else "点击登录",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { if (!loggedIn) onLogin() }
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text(text = if (loggedIn) "ID: ${user?.id ?: 0}  积分: ${user?.points ?: 0}" else "登录后可同步历史、收藏、消息等", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = if (loggedIn) "ID: ${user?.id ?: 0}  积分: ${user?.points ?: 0}" else "登录后可同步历史、收藏、消息等",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (!loggedIn) Button(onClick = onLogin) { Text("登录") } else TextButton(onClick = { SessionManager.logout(context) }) { Text("退出") }
+                if (!loggedIn) {
+                    Button(onClick = onLogin, shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { Text("登录") }
+                } else {
+                    TextButton(onClick = { SessionManager.logout(context) }) { Text("退出") }
+                }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("常用功能", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            menus.chunked(3).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    rowItems.forEach { item ->
-                        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 1.dp, modifier = Modifier.weight(1f).clickable {
-                            if ((item.title == "个人资料" || item.title == "扫码登录TV") && !SessionManager.isLoggedIn) onLogin() else item.onClick()
-                        }) {
-                            Column(modifier = Modifier.padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppIcon(item.icon, contentDescription = item.title, tint = MaterialTheme.colorScheme.primary, size = 24.sp)
-                                Spacer(Modifier.height(8.dp))
-                                Text(item.title, fontSize = 13.sp)
-                            }
+        // 快捷入口（类似 maccms10-app 我的页四宫格）
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                quickActions.forEach { item ->
+                    Column(
+                        modifier = Modifier.weight(1f).clickable { item.onClick() },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppIcon(item.icon, contentDescription = item.title, tint = MaterialTheme.colorScheme.primary, size = 22.sp)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text(item.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
-                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 功能列表
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                menuList.forEachIndexed { index, item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if ((item.title == "个人资料" || item.title == "扫码登录TV") && !SessionManager.isLoggedIn) onLogin() else item.onClick()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIcon(item.icon, contentDescription = item.title, tint = MaterialTheme.colorScheme.primary, size = 20.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(item.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        AppIcon("keyboard_arrow_down_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp, modifier = Modifier)
+                    }
+                    if (index != menuList.lastIndex) {
+                        HorizontalDivider(modifier = Modifier.padding(start = 46.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    }
                 }
             }
         }
 
         if (customMenus.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text("自定义菜单", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
-            customMenus.forEach { (name, url) ->
-                Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable {
-                    if (url.isNotBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                }) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon("link_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(10.dp))
-                        Text(name, modifier = Modifier.weight(1f))
-                        Text(url.take(30), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    customMenus.forEachIndexed { idx, (name, url) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (url.isNotBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }.padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppIcon("link_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary, size = 20.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (idx != customMenus.lastIndex) HorizontalDivider(modifier = Modifier.padding(start = 46.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                     }
                 }
             }
         }
 
         Spacer(Modifier.height(20.dp))
-        Text("赞助支持", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(10.dp))
-        Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { showSponsor = true }) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon("card_giftcard_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("广告赞助")
-                    Text("观看激励广告支持应用（需接入广告SDK后生效）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-
-    if (showSponsor) {
-        AlertDialog(
-            onDismissRequest = { showSponsor = false },
-            title = { Text("赞助支持") },
-            text = { Text("当前已提供赞助入口与触发流程。若需真实激励广告播放，请接入广告 SDK（如 AdMob/Pangle）并配置广告位 ID。") },
-            confirmButton = { TextButton(onClick = { showSponsor = false }) { Text("知道了") } }
-        )
     }
 }

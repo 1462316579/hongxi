@@ -16,6 +16,7 @@ import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoItem
 import com.example.myandroidapp.ads.BannerAdView
+import com.example.myandroidapp.ui.icon.AppIcon
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
 
@@ -54,7 +55,7 @@ fun HomeScreen(onOpenVideo: (Int) -> Unit, onOpenSearch: () -> Unit, onOpenRanki
 
     LaunchedEffect(Unit) { load() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("首页") }, actions = { TextButton(onClick = onOpenSearch) { Text("搜索") } }) }) { inner ->
+    Scaffold(topBar = { TopAppBar(title = { Text("剧集", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick = onOpenSearch) { AppIcon("search_rounded", contentDescription = "搜索") } }) }) { inner ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && hot.isEmpty() && latest.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { load() }) { Text("重试") } } }
