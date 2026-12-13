@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import com.example.myandroidapp.data.api.ApiClient
+import com.example.myandroidapp.data.history.HistoryItem
+import com.example.myandroidapp.data.history.HistoryStore
 import com.example.myandroidapp.data.repository.UserRepository
 import com.example.myandroidapp.data.session.SessionManager
 
@@ -50,9 +57,13 @@ fun ProfileScreen(
     val loggedIn = SessionManager.isLoggedIn
     val repo = remember { UserRepository() }
     var customMenus by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var history by remember { mutableStateOf<List<HistoryItem>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         runCatching { repo.fetchCustomMenus() }.onSuccess { customMenus = it }
+    }
+    LaunchedEffect(loggedIn) {
+        runCatching { HistoryStore.list(context) }.onSuccess { history = it.take(10) }
     }
 
     val quickActions = listOf(
@@ -156,6 +167,43 @@ fun ProfileScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(item.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 最近观看（懒加载横向列表）
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
+            Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("最近观看", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("全部", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, modifier = Modifier.clickable { onHistory() })
+                }
+                Spacer(Modifier.height(10.dp))
+                if (history.isEmpty()) {
+                    Text("暂无观看记录", modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(history, key = { "${it.mid}-${it.id}-${it.time}" }) { item ->
+                            Column(modifier = Modifier.width(96.dp).clickable { onHistory() }) {
+                                AsyncImage(
+                                    model = ApiClient.resolveUrl(item.pic),
+                                    contentDescription = item.name,
+                                    modifier = Modifier.height(128.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(item.name, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                Text(if (item.episodeIndex > 0) "看到第${item.episodeIndex + 1}集" else "已观看", maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }

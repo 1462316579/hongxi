@@ -75,6 +75,10 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
 
+    // Paging (懒加载)
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+
     // Adarea / YF SDK (1.2.5)
     implementation("com.qq.e.union:union:4.712.1582")
     implementation("com.pangle_beta.cn:mediation-sdk:7.3.0.7")
