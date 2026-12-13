@@ -160,11 +160,7 @@ class DramaRepository {
                 extractPlayableUrl(el)
             }
         }.getOrDefault("")
-        if (parsed.isNotBlank()) return parsed
-        // 兜底：部分源标记需要解析但原地址已可播
-        if (isHttpUrl(url)) return url
-        val resolved = com.example.myandroidapp.data.api.ApiClient.resolveUrl(url)
-        return if (isHttpUrl(resolved)) resolved else ""
+        return parsed
     }
 
     private fun extractPlayableUrl(el: com.google.gson.JsonElement?): String {
