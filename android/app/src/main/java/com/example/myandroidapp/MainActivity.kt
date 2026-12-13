@@ -337,7 +337,8 @@ class MainActivity : ComponentActivity() {
                                 vodId = vodId,
                                 onBack = { navController.popBackStack() },
                                 onOpenComments = { id, mid -> navController.navigate("comments/$id?mid=$mid") },
-                                onWatchTogether = { id, name -> navController.navigate("watchTogether/create?vodId=$id&vodName=${Uri.encode(name)}") }
+                                onWatchTogether = { id, name -> navController.navigate("watchTogether/create?vodId=$id&vodName=${Uri.encode(name)}") },
+                                onOpenVideo = { id -> navController.navigate("video/detail/$id") }
                             )
                         }
                         composable("profile") {

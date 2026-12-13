@@ -45,6 +45,7 @@ fun VideoDetailScreen(
     onBack: () -> Unit,
     onOpenComments: (Int, Int) -> Unit = { _, _ -> },
     onWatchTogether: (Int, String) -> Unit = { _, _ -> },
+    onOpenVideo: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember { DramaRepository() }
@@ -75,6 +76,8 @@ fun VideoDetailScreen(
     var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var reviewInput by remember { mutableStateOf("") }
     var reviewScore by remember { mutableFloatStateOf(8f) }
+    var avgScore by remember { mutableStateOf("") }
+    var recommendItems by remember { mutableStateOf<List<com.example.myandroidapp.data.model.VideoItem>>(emptyList()) }
 
     val exoPlayer = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
@@ -137,6 +140,24 @@ fun VideoDetailScreen(
         isFav = interactionRepo.isFavorite(vodId, 1)
         loadComments()
         loadReviews()
+        runCatching { api.getScoreAverage(vodId = vodId, mid = 1) }.onSuccess { r ->
+            val d = r.get("data")
+            avgScore = when {
+                d != null && d.isJsonObject -> d.asJsonObject.get("score")?.asString ?: d.asJsonObject.get("average")?.asString ?: ""
+                d != null && d.isJsonPrimitive -> d.asString
+                else -> r.get("score")?.asString ?: ""
+            }
+        }
+        runCatching { api.getHot(limit = 12) }.onSuccess { res ->
+            val arr = when {
+                res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                else -> com.google.gson.JsonArray()
+            }
+            recommendItems = arr.mapNotNull { runCatching { com.google.gson.Gson().fromJson(it, com.example.myandroidapp.data.model.VideoItem::class.java) }.getOrNull() }
+                .filter { it.vodId > 0 && it.vodId != vodId }.take(9)
+        }
     }
 
     val sources = detail?.playList.orEmpty()
@@ -204,8 +225,31 @@ fun VideoDetailScreen(
                     }
                 }
                 item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AssistChip(onClick = {
+                            val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                            val cur = exoPlayer.playbackParameters.speed
+                            val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
+                            exoPlayer.setPlaybackSpeed(next)
+                            android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
+                        }, label = { Text("倍速") }, leadingIcon = { AppIcon("tune_rounded", contentDescription = null, size = 16.sp) })
+                        AssistChip(onClick = { android.widget.Toast.makeText(context, "弹幕功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("弹幕") }, leadingIcon = { AppIcon("subtitles_rounded", contentDescription = null, size = 16.sp) })
+                        AssistChip(onClick = { android.widget.Toast.makeText(context, "投屏功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("投屏") }, leadingIcon = { AppIcon("cast_connected_rounded", contentDescription = null, size = 16.sp) })
+                    }
+                }
+                item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            if (avgScore.isNotBlank()) {
+                                Text(avgScore, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text("分", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
                         Spacer(Modifier.height(6.dp))
                         Text(listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -261,6 +305,25 @@ fun VideoDetailScreen(
                                     Spacer(Modifier.height(8.dp))
                                     Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                if (recommendItems.isNotEmpty()) {
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("猜你喜欢", fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                            }
+                        }
+                        if (recommendItems.isNotEmpty()) {
+                            item {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(recommendItems, key = { "rec-${it.vodId}" }) { item ->
+                                        Column(modifier = Modifier.width(110.dp).clickable { onOpenVideo(item.vodId) }) {
+                                            coil.compose.AsyncImage(model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(item.vodPic), contentDescription = item.vodName, modifier = Modifier.height(150.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(item.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
                             }
                         }
                     }
