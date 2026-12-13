@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("ranking") { RankingScreen(onBack = { navController.popBackStack() }) }
                         composable("live") { LiveScreen(onBack = { navController.popBackStack() }) }
-                        composable("schedule") { ScheduleScreen(onBack = { navController.popBackStack() }) }
+                        composable("schedule") { ScheduleScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") }) }
                         composable(
                             route = "comments/{vodId}?mid={mid}",
                             arguments = listOf(

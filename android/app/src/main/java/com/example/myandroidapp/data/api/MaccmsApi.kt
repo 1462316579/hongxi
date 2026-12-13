@@ -163,7 +163,7 @@ interface MaccmsApi {
     suspend fun deleteDevice(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
 
     @GET("v1/schedule")
-    suspend fun getSchedule(): JsonObject
+    suspend fun getSchedule(@Query("week_offset") weekOffset: Int = 0): JsonObject
 
     @GET("v1/live/list")
     suspend fun getLiveList(@Query("page") page: Int = 1, @Query("limit") limit: Int = 30): JsonObject
