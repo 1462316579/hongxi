@@ -131,20 +131,51 @@ class DramaRepository {
                 isHttpUrl(url) -> url
                 else -> {
                     val resolved = com.example.myandroidapp.data.api.ApiClient.resolveUrl(url)
-                    if (isHttpUrl(resolved)) resolved else ""
+                    if (isHttpUrl(resolved)) resolved else url
                 }
             }
         }
 
-        // 后端配置为解析：走后端云端解析接口
+        // 后端配置为解析：走后端云端解析接口（手动请求，兼容字符串/对象/数组等返回）
         return runCatching {
-            val obj = api.parsePlayUrl(url = url, from = from, mid = mid, parseApi = parseApi)
-            extractPlayableUrl(obj)
+            val base = com.example.myandroidapp.data.api.ApiClient.baseUrl.trimEnd('/')
+            val q = StringBuilder()
+            fun addParam(k: String, v: String) {
+                if (v.isBlank()) return
+                if (q.isNotEmpty()) q.append('&')
+                q.append(java.net.URLEncoder.encode(k, "UTF-8")).append('=').append(java.net.URLEncoder.encode(v, "UTF-8"))
+            }
+            addParam("url", url)
+            addParam("from", from)
+            addParam("mid", mid.toString())
+            addParam("parse_api", parseApi)
+            val full = "$base/v1/parse?$q"
+            val req = okhttp3.Request.Builder().url(full).get().build()
+            com.example.myandroidapp.data.api.ApiClient.httpClient.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty().trim()
+                if (body.isBlank()) return@runCatching ""
+                // 纯字符串URL
+                if (isHttpUrl(body) && !body.startsWith("{") && !body.startsWith("[")) return@runCatching body
+                val el = runCatching { com.google.gson.JsonParser.parseString(body) }.getOrNull() ?: return@runCatching ""
+                extractPlayableUrl(el)
+            }
         }.getOrDefault("")
     }
 
-    private fun extractPlayableUrl(obj: JsonObject): String {
-        // 兼容 {url:...} / {data:{url:...}} / {data:"..."} / 顶层字符串字段
+    private fun extractPlayableUrl(el: com.google.gson.JsonElement): String {
+        if (el == null || el.isJsonNull) return ""
+        if (el.isJsonPrimitive) {
+            val p = el.asJsonPrimitive
+            if (p.isString) {
+                val v = p.asString.trim()
+                if (isHttpUrl(v)) return v
+            }
+            return ""
+        }
+        if (!el.isJsonObject) return ""
+        val obj = el.asJsonObject
+
+        // 兼容 {url:...} / {data:{url:...}} / {data:"..."} / {data:[...]} / 顶层字符串字段
         val direct = obj.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
         if (isHttpUrl(direct)) return direct
 
@@ -154,20 +185,35 @@ class DramaRepository {
             dataEl.isJsonPrimitive && dataEl.asJsonPrimitive.isString -> {
                 val v = dataEl.asString.trim()
                 if (isHttpUrl(v)) return v
+                // 可能是JSON字符串
+                val nested = runCatching { com.google.gson.JsonParser.parseString(v) }.getOrNull()
+                if (nested != null) {
+                    val r = extractPlayableUrl(nested)
+                    if (r.isNotBlank()) return r
+                }
             }
             dataEl.isJsonObject -> {
                 val d = dataEl.asJsonObject
                 val u = d.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
                 if (isHttpUrl(u)) return u
-                // 有些解析返回 play_url
                 val p = d.get("play_url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
                 if (isHttpUrl(p)) return p
+            }
+            dataEl.isJsonArray -> {
+                val first = dataEl.asJsonArray.firstOrNull()
+                if (first != null) {
+                    val r = extractPlayableUrl(first)
+                    if (r.isNotBlank()) return r
+                }
             }
             else -> {}
         }
 
         val playUrl = obj.get("play_url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
         if (isHttpUrl(playUrl)) return playUrl
+
+        val msgUrl = obj.get("msg")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+        if (isHttpUrl(msgUrl)) return msgUrl
         return ""
     }
 
