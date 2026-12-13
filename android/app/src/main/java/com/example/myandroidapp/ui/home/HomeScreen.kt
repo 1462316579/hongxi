@@ -45,6 +45,7 @@ fun HomeScreen(
     var hot by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var latest by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var categoryItems by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -64,8 +65,15 @@ fun HomeScreen(
             runCatching {
                 val hotRes = api.getHot(limit = 12)
                 val latestRes = api.getClassify(typeId = 0, page = 1, limit = 18)
+                val bannerRes = runCatching { api.getBanners(limit = 6) }.getOrNull()
                 hot = parseList(hotRes)
                 latest = parseList(latestRes)
+                if (bannerRes != null) {
+                    banners = parseList(bannerRes).ifEmpty {
+                        // banner结构可能是 {data:[{vod_id,vod_pic,vod_name,...}]} 或直接list
+                        parseList(bannerRes)
+                    }
+                }
             }.onFailure { error = it.message }
             loading = false
         }
@@ -150,6 +158,45 @@ fun HomeScreen(
                     contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (banners.isNotEmpty()) {
+                        item {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(top = 8.dp)
+                            ) {
+                                items(banners, key = { "banner-${it.vodId}-${it.vodPic}" }) { b ->
+                                    Box(
+                                        modifier = Modifier
+                                            .width(300.dp)
+                                            .height(160.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { if (b.vodId > 0) onOpenVideo(b.vodId) }
+                                    ) {
+                                        AsyncImage(
+                                            model = ApiClient.resolveUrl(b.vodPic),
+                                            contentDescription = b.vodName,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))))
+                                        )
+                                        Text(
+                                            text = b.vodName,
+                                            color = androidx.compose.ui.graphics.Color.White,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item {
                         // 推荐页快捷入口（对应 maccms10-app 常用入口）
                         Row(
