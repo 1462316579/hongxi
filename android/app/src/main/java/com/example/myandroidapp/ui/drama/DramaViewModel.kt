@@ -1,0 +1,170 @@
+package com.example.myandroidapp.ui.drama
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.myandroidapp.data.model.CategoryItem
+import com.example.myandroidapp.data.model.VideoItem
+import com.example.myandroidapp.data.repository.DramaRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class DramaUiState(
+    val categories: List<CategoryItem> = emptyList(),
+    val items: List<VideoItem> = emptyList(),
+    val selectedCategoryId: Int = 0,
+    val keyword: String = "",
+    val page: Int = 1,
+    val pageCount: Int = 1,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val refreshing: Boolean = false,
+    val error: String? = null,
+    // 分类筛选（扩展）
+    val extendClasses: List<String> = emptyList(),
+    val selectedClass: String = "全部",
+    val selectedSort: String = "new",
+)
+
+class DramaViewModel(
+    private val repository: DramaRepository = DramaRepository(),
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(DramaUiState())
+    val uiState: StateFlow<DramaUiState> = _uiState.asStateFlow()
+
+    private var loadJob: Job? = null
+
+    init {
+        loadCategories()
+        loadList(refresh = true)
+    }
+
+    fun loadCategories() {
+        viewModelScope.launch {
+            runCatching { repository.fetchCategories(mid = 13) }
+                .onSuccess { cats ->
+                    _uiState.update { it.copy(categories = cats) }
+                }
+        }
+    }
+
+    fun selectCategory(typeId: Int) {
+        if (typeId == _uiState.value.selectedCategoryId) return
+        _uiState.update {
+            it.copy(
+                selectedCategoryId = typeId,
+                page = 1,
+                items = emptyList(),
+                error = null,
+                extendClasses = emptyList(),
+                selectedClass = "全部",
+                selectedSort = "new",
+            )
+        }
+        loadExtendOptions(typeId)
+        loadList(refresh = true)
+    }
+
+    fun selectClass(className: String) {
+        if (className == _uiState.value.selectedClass) return
+        _uiState.update { it.copy(selectedClass = className, page = 1, items = emptyList(), error = null) }
+        loadList(refresh = true)
+    }
+
+    private fun loadExtendOptions(typeId: Int) {
+        if (typeId <= 0) {
+            _uiState.update { it.copy(extendClasses = emptyList()) }
+            return
+        }
+        viewModelScope.launch {
+            val options = runCatching { repository.fetchExtendOptions(typeId = typeId, mid = 13) }
+                .getOrDefault(com.example.myandroidapp.data.model.ExtendOptions())
+            _uiState.update { cur ->
+                if (cur.selectedCategoryId != typeId) cur else cur.copy(extendClasses = options.classes)
+            }
+        }
+    }
+
+    fun submitSearch(keyword: String) {
+        val k = keyword.trim()
+        _uiState.update { it.copy(keyword = k, page = 1, items = emptyList(), error = null) }
+        loadList(refresh = true)
+    }
+
+    fun refresh() {
+        val typeId = _uiState.value.selectedCategoryId
+        _uiState.update { it.copy(refreshing = true, page = 1) }
+        loadExtendOptions(typeId)
+        loadList(refresh = true)
+    }
+
+    fun loadNextPage() {
+        val s = _uiState.value
+        if (s.loading || s.loadingMore || s.refreshing) return
+        if (s.page >= s.pageCount && s.pageCount > 0) return
+        _uiState.update { it.copy(page = s.page + 1) }
+        loadList(refresh = false)
+    }
+
+    private fun loadList(refresh: Boolean) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val s = _uiState.value
+            val targetPage = if (refresh) 1 else s.page
+            _uiState.update {
+                it.copy(
+                    loading = refresh && !it.refreshing,
+                    loadingMore = !refresh,
+                    error = null,
+                )
+            }
+            runCatching {
+                val hasExtendFilter = s.selectedCategoryId > 0 &&
+                    (s.selectedClass != "全部" || s.selectedSort != "new")
+                if (hasExtendFilter) {
+                    repository.fetchDramaExtendList(
+                        typeId = s.selectedCategoryId,
+                        page = targetPage,
+                        limit = 20,
+                        className = s.selectedClass.takeIf { it != "全部" }.orEmpty(),
+                        sort = s.selectedSort,
+                        mid = 13,
+                    )
+                } else {
+                    repository.fetchDramaList(
+                        typeId = s.selectedCategoryId,
+                        keyword = s.keyword,
+                        page = targetPage,
+                        limit = 20,
+                    )
+                }
+            }.onSuccess { (list, pageCount) ->
+                _uiState.update { cur ->
+                    val merged = if (refresh) list else (cur.items + list).distinctBy { it.vodId }
+                    cur.copy(
+                        items = merged,
+                        page = targetPage,
+                        pageCount = pageCount.coerceAtLeast(1),
+                        loading = false,
+                        loadingMore = false,
+                        refreshing = false,
+                        error = null,
+                    )
+                }
+            }.onFailure { e ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        loadingMore = false,
+                        refreshing = false,
+                        error = e.message ?: "加载失败",
+                    )
+                }
+            }
+        }
+    }
+}

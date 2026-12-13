@@ -1,0 +1,356 @@
+package com.example.myandroidapp.ui.drama
+
+import android.net.Uri
+import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import com.example.myandroidapp.data.api.ApiClient
+import com.example.myandroidapp.data.model.VideoDetail
+import com.example.myandroidapp.data.model.VideoItem
+import com.example.myandroidapp.data.repository.DramaRepository
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DramaFeedCard(
+    item: VideoItem,
+    isActive: Boolean,
+    onOpenDetail: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val repository = remember { DramaRepository() }
+
+    var detail by remember(item.vodId) { mutableStateOf<VideoDetail?>(null) }
+    var loading by remember(item.vodId) { mutableStateOf(false) }
+    var error by remember(item.vodId) { mutableStateOf<String?>(null) }
+    var episodeIndex by remember(item.vodId) { mutableIntStateOf(0) }
+    var sourceIndex by remember(item.vodId) { mutableIntStateOf(0) }
+    var isBuffering by remember(item.vodId) { mutableStateOf(false) }
+    var showSettings by remember(item.vodId) { mutableStateOf(false) }
+    var speed by remember(item.vodId) { mutableStateOf(1.0f) }
+
+    val exoPlayer = remember(item.vodId) {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            playWhenReady = false
+        }
+    }
+
+    // 加载详情（仅在激活或首次需要时）
+    LaunchedEffect(item.vodId, isActive) {
+        if (!isActive || detail != null || loading) return@LaunchedEffect
+        loading = true
+        error = null
+        runCatching { repository.fetchDramaDetail(item.vodId) }
+            .onSuccess {
+                detail = it
+                sourceIndex = 0
+                episodeIndex = 0
+                loading = false
+            }
+            .onFailure {
+                error = it.message ?: "加载失败"
+                loading = false
+            }
+    }
+
+    val sources = detail?.playList.orEmpty()
+    val source = sources.getOrNull(sourceIndex)
+    val episodes = source?.episodes.orEmpty()
+    val currentEpisode = episodes.getOrNull(episodeIndex)
+
+    DisposableEffect(exoPlayer, episodeIndex, episodes.size, isActive) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_ENDED) {
+                    val next = episodeIndex + 1
+                    if (next < episodes.size) {
+                        episodeIndex = next
+                    }
+                }
+            }
+
+            override fun onPlayerError(e: PlaybackException) {
+                error = "播放失败：${e.errorCodeName}"
+                isBuffering = false
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
+
+    // 解析并播放当前集
+    LaunchedEffect(isActive, currentEpisode?.url, source?.code, source?.ps, source?.type, source?.parseUrl, episodeIndex, sourceIndex) {
+        if (!isActive) {
+            exoPlayer.pause()
+            return@LaunchedEffect
+        }
+        val url = currentEpisode?.url?.trim().orEmpty()
+        if (url.isBlank()) return@LaunchedEffect
+        isBuffering = true
+        error = null
+        val resolved = repository.resolvePlayUrl(
+            rawUrl = url,
+            from = source?.code.orEmpty(),
+            mid = 13,
+            needsParse = source?.needsParse == true,
+            parseApi = source?.parseUrl.orEmpty(),
+        )
+        if (resolved.isBlank()) {
+            error = "无法解析播放地址"
+            isBuffering = false
+            return@LaunchedEffect
+        }
+        val mediaItem = MediaItem.Builder()
+            .setUri(Uri.parse(resolved))
+            .setMediaId("${item.vodId}-$sourceIndex-$episodeIndex")
+            .build()
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        exoPlayer.setMediaItem(mediaItem)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+
+    DisposableEffect(isActive) {
+        if (!isActive) {
+            exoPlayer.pause()
+        }
+        onDispose { }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { exoPlayer.release() }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        // 封面底图
+        val pic = ApiClient.resolveUrl(item.vodPic)
+        if (pic.isNotBlank()) {
+            AsyncImage(
+                model = pic,
+                contentDescription = item.vodName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.35f,
+            )
+        }
+
+        // 播放器
+        if (isActive && currentEpisode != null) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        player = exoPlayer
+                        useController = true
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                update = { it.player = exoPlayer }
+            )
+
+            // 手势层：侧边长按倍速/上滑锁定，中间长按更多设置
+            PlayerGestureOverlay(
+                exoPlayer = exoPlayer,
+                modifier = Modifier.fillMaxSize(),
+                boostSpeed = 2.0f,
+                onLongPressCenter = { showSettings = true }
+            )
+
+            if (showSettings) {
+                ModalBottomSheet(
+                    onDismissRequest = { showSettings = false },
+                    containerColor = Color(0xFF1E1E1E),
+                ) {
+                    FeedPlaybackSettingsSheet(
+                        currentSpeed = speed,
+                        onSpeedChange = { s ->
+                            speed = s
+                            runCatching { exoPlayer.setPlaybackSpeed(s) }
+                        }
+                    )
+                }
+            }
+        }
+
+        // 顶部/底部渐变遮罩
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))
+                    )
+                )
+        )
+
+        // 加载/错误状态
+        when {
+            loading || (isActive && isBuffering && error == null && currentEpisode != null) -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = Color.White
+                )
+            }
+            error != null && isActive -> {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(error ?: "播放失败", color = Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Text("上滑/下滑切换短剧", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            !isActive -> {
+                Icon(
+                    name = "play_arrow_rounded",
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(56.dp)
+                )
+            }
+        }
+
+        // 底部信息
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp)
+        ) {
+            Text(
+                text = item.vodName.ifBlank { "未命名短剧" },
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            val meta = listOfNotNull(
+                item.vodRemarks.takeIf { it.isNotBlank() },
+                item.vodYear.takeIf { it.isNotBlank() },
+                item.vodArea.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) {
+                Text(meta, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onOpenDetail(item.vodId) }
+                ) {
+                    Text(
+                        text = "查看详情/选集",
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                if (detail != null && episodes.isNotEmpty()) {
+                    Text(
+                        text = "第 ${episodeIndex + 1}/${episodes.size} 集",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedPlaybackSettingsSheet(
+    currentSpeed: Float,
+    onSpeedChange: (Float) -> Unit,
+) {
+    val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("播放设置", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Text("倍速播放", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            speeds.forEach { s ->
+                val selected = currentSpeed == s
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onSpeedChange(s) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = if (s == 1.0f) "1.0x" else "${s}x",
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.White
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
