@@ -281,6 +281,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenRanking = { navController.navigate("ranking") },
                                 onOpenLive = { navController.navigate("live") },
                                 onOpenSchedule = { navController.navigate("schedule") },
+                                onOpenHistory = { navController.navigate("history") },
                             )
                         }
                         composable("search") {
