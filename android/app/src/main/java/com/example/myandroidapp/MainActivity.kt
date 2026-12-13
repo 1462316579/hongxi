@@ -53,6 +53,11 @@ import com.example.myandroidapp.ui.profile.NoticesScreen
 import com.example.myandroidapp.ui.profile.ProfileEditScreen
 import com.example.myandroidapp.ui.profile.ProfileScreen
 import com.example.myandroidapp.ui.profile.ResetPasswordScreen
+import com.example.myandroidapp.ui.profile.RegisterScreen
+import com.example.myandroidapp.ui.profile.VersionManageScreen
+import com.example.myandroidapp.ui.profile.DownloadDetailScreen
+import com.example.myandroidapp.ui.home.CategoryVideosScreen
+import com.example.myandroidapp.ui.home.CategoriesScreen
 import com.example.myandroidapp.ui.profile.ScanTvLoginScreen
 import com.example.myandroidapp.ui.profile.SettingsScreen
 import com.example.myandroidapp.ui.profile.TaskCenterScreen
@@ -314,6 +319,12 @@ class MainActivity : ComponentActivity() {
                         composable("search") {
                             SearchScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") })
                         }
+                        composable("categories") { CategoriesScreen(onBack = { navController.popBackStack() }, onOpenCategory = { id, name -> navController.navigate("categoryVideos/$id?name=${Uri.encode(name)}") }) }
+                        composable("categoryVideos/{typeId}?name={name}", arguments = listOf(navArgument("typeId") { type = NavType.IntType }, navArgument("name") { type = NavType.StringType; defaultValue = "" })) { backStackEntry ->
+                            val typeId = backStackEntry.arguments?.getInt("typeId") ?: 0
+                            val name = backStackEntry.arguments?.getString("name").orEmpty()
+                            CategoryVideosScreen(typeId = typeId, title = name, onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") })
+                        }
                         composable("ranking") { RankingScreen(onBack = { navController.popBackStack() }) }
                         composable("live") { LiveScreen(onBack = { navController.popBackStack() }) }
                         composable("schedule") { ScheduleScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") }) }
@@ -363,11 +374,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("login") { LoginScreen(onBack = { navController.popBackStack() }) }
+                        composable("register") { RegisterScreen(onBack = { navController.popBackStack() }, onSuccess = { navController.popBackStack() }) }
                         composable("downloads") {
                             DownloadScreen(
                                 onBack = { navController.popBackStack() },
                                 onPlayLocal = { path, title -> navController.navigate("localPlayer?path=${Uri.encode(path)}&title=${Uri.encode(title)}") }
                             )
+                        }
+                        composable("downloadDetail/{taskId}", arguments = listOf(navArgument("taskId") { type = NavType.StringType })) { backStackEntry ->
+                            val taskId = backStackEntry.arguments?.getString("taskId").orEmpty()
+                            DownloadDetailScreen(taskId = taskId, onBack = { navController.popBackStack() }, onPlay = { path, title -> navController.navigate("localPlayer?path=${Uri.encode(path)}&title=${Uri.encode(title)}") })
                         }
                         composable(
                             route = "localPlayer?path={path}&title={title}",
@@ -389,6 +405,7 @@ class MainActivity : ComponentActivity() {
                         composable("devices") { DeviceManagementScreen(onBack = { navController.popBackStack() }) }
                         composable("themeSettings") { ThemeSettingsScreen(onBack = { navController.popBackStack() }) }
                         composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
+                        composable("versionManage") { VersionManageScreen(onBack = { navController.popBackStack() }) }
                         composable("history") {
                             HistoryScreen(
                                 onBack = { navController.popBackStack() },
