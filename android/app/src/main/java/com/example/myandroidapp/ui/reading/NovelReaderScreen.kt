@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -286,56 +290,126 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                 Spacer(Modifier.height(56.dp))
                             }
                         } else {
-                            val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
-                            LaunchedEffect(chapterIndex, chapterText) { if (pages.isNotEmpty()) pagerState.scrollToPage(0) }
-                            LaunchedEffect(pagerState, pages.size, chapterIndex, chapters.size) {
-                                pagedTurn = { next ->
-                                    scope.launch {
-                                        if (next) {
-                                            val np = pagerState.currentPage + 1
-                                            if (np < pages.size) pagerState.animateScrollToPage(np)
-                                            else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1)
-                                        } else {
-                                            val pp = pagerState.currentPage - 1
-                                            if (pp >= 0) pagerState.animateScrollToPage(pp)
-                                            else if (chapterIndex > 0) openChapter(chapterIndex - 1)
+                            val isSimulation = turnMode == TurnMode.Simulation
+                            if (isSimulation) {
+                                // 仿真翻页：原生自定义 View（贝塞尔曲线裁剪 + 阴影）
+                                val curlRef = remember { mutableStateOf<PageCurlView?>(null) }
+                                LaunchedEffect(chapterIndex, chapterText, pages.size) {
+                                    pagedTurn = { next ->
+                                        if (next) curlRef.value?.nextPage(true) else curlRef.value?.prevPage(true)
+                                    }
+                                }
+                                Box(Modifier.fillMaxSize()) {
+                                    AndroidView(
+                                        factory = { ctx ->
+                                            PageCurlView(ctx).apply {
+                                                bgColor = android.graphics.Color.argb((bg.alpha*255).toInt(), (bg.red*255).toInt(), (bg.green*255).toInt(), (bg.blue*255).toInt())
+                                                curlRef.value = this
+                                                val pageList = pages
+                                                val chapterName = current?.name ?: title
+                                                provider = object : PageCurlView.PageProvider {
+                                                    override fun pageCount(): Int = pageList.size.coerceAtLeast(1)
+                                                    override fun drawPage(canvas: Canvas, index: Int, width: Int, height: Int) {
+                                                        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                                                        p.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
+                                                        val padH = (18f * resources.displayMetrics.density)
+                                                        val padV = (24f * resources.displayMetrics.density)
+                                                        var y = padV
+                                                        val maxW = width - padH * 2
+                                                        if (index == 0) {
+                                                            p.textSize = (fontSize + 2f) * resources.displayMetrics.scaledDensity
+                                                            p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                                                            y += p.textSize
+                                                            y = drawWrappedText(canvas, chapterName, padH, y, maxW, p, (p.textSize * 1.35f))
+                                                            y += 16f * resources.displayMetrics.density
+                                                        }
+                                                        p.textSize = fontSize * resources.displayMetrics.scaledDensity
+                                                        p.typeface = Typeface.DEFAULT
+                                                        p.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
+                                                        val lineH = p.textSize * 1.8f
+                                                        y += p.textSize
+                                                        val text = pageList.getOrNull(index).orEmpty()
+                                                        drawWrappedText(canvas, text, padH, y, maxW, p, lineH)
+                                                    }
+                                                    override fun onPageChanged(index: Int) {
+                                                        if (index >= pageList.size - 1 && chapterIndex < chapters.size - 1) {
+                                                            // 到末页继续下一章
+                                                            post { openChapter(chapterIndex + 1) }
+                                                        } else if (index <= 0 && chapterIndex > 0 && false) {
+                                                            post { openChapter(chapterIndex - 1) }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        update = { view ->
+                                            view.bgColor = android.graphics.Color.argb((bg.alpha*255).toInt(), (bg.red*255).toInt(), (bg.green*255).toInt(), (bg.blue*255).toInt())
+                                            val pageList = pages
+                                            val chapterName = current?.name ?: title
+                                            view.provider = object : PageCurlView.PageProvider {
+                                                override fun pageCount(): Int = pageList.size.coerceAtLeast(1)
+                                                override fun drawPage(canvas: Canvas, index: Int, width: Int, height: Int) {
+                                                    val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
+                                                    pnt.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
+                                                    val padH = (18f * view.resources.displayMetrics.density)
+                                                    val padV = (24f * view.resources.displayMetrics.density)
+                                                    var y = padV
+                                                    val maxW = width - padH * 2
+                                                    if (index == 0) {
+                                                        pnt.textSize = (fontSize + 2f) * view.resources.displayMetrics.scaledDensity
+                                                        pnt.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                                                        y += pnt.textSize
+                                                        y = drawWrappedText(canvas, chapterName, padH, y, maxW, pnt, (pnt.textSize * 1.35f))
+                                                        y += 16f * view.resources.displayMetrics.density
+                                                    }
+                                                    pnt.textSize = fontSize * view.resources.displayMetrics.scaledDensity
+                                                    pnt.typeface = Typeface.DEFAULT
+                                                    pnt.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
+                                                    val lineH = pnt.textSize * 1.8f
+                                                    y += pnt.textSize
+                                                    val text = pageList.getOrNull(index).orEmpty()
+                                                    drawWrappedText(canvas, text, padH, y, maxW, pnt, lineH)
+                                                }
+                                                override fun onPageChanged(index: Int) {
+                                                    // no-op; chapter boundary handled by tap zones / volume
+                                                }
+                                            }
+                                            view.onReachEnd = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
+                                            view.onReachStart = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }
+                                            view.onCenterTap = { showOverlay = !showOverlay }
+                                            view.invalidateCache()
+                                            view.invalidate()
+                                        }
+                                    )
+                                }
+                            } else {
+                                val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
+                                LaunchedEffect(chapterIndex, chapterText) { if (pages.isNotEmpty()) pagerState.scrollToPage(0) }
+                                LaunchedEffect(pagerState, pages.size, chapterIndex, chapters.size) {
+                                    pagedTurn = { next ->
+                                        scope.launch {
+                                            if (next) {
+                                                val np = pagerState.currentPage + 1
+                                                if (np < pages.size) pagerState.animateScrollToPage(np)
+                                                else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1)
+                                            } else {
+                                                val pp = pagerState.currentPage - 1
+                                                if (pp >= 0) pagerState.animateScrollToPage(pp)
+                                                else if (chapterIndex > 0) openChapter(chapterIndex - 1)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            Box(Modifier.fillMaxSize()) {
-                                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = true) { p ->
-                                    val pageOffset = ((pagerState.currentPage - p) + pagerState.currentPageOffsetFraction)
-                                    val isSimulation = turnMode == TurnMode.Simulation
-                                    val isCover = turnMode == TurnMode.Cover
-                                    val pageMod = when {
-                                        isSimulation -> Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                // 仿真翻页：以右/左边为折页轴的卷曲近似效果
-                                                val t = pageOffset.coerceIn(-1f, 1f)
-                                                val absT = kotlin.math.abs(t)
-                                                cameraDistance = 14f * density
-                                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
-                                                    if (t >= 0f) 0f else 1f,
-                                                    0.5f
-                                                )
-                                                rotationY = -t * 28f
-                                                translationX = -t * size.width * 0.06f
-                                                val s = 1f - absT * 0.03f
-                                                scaleX = s
-                                                scaleY = s
-                                                shadowElevation = if (absT > 0.01f) 18f else 0f
-                                                // 折页时略微压暗，模拟纸张背光
-                                                alpha = (1f - absT * 0.08f).coerceIn(0.88f, 1f)
-                                            }
-                                            .background(bg)
-                                        isCover -> Modifier
+                                Box(Modifier.fillMaxSize()) {
+                                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = true) { p ->
+                                        val pageOffset = ((pagerState.currentPage - p) + pagerState.currentPageOffsetFraction)
+                                        val isCover = turnMode == TurnMode.Cover
+                                        val pageMod = if (isCover) Modifier
                                             .fillMaxSize()
                                             .graphicsLayer {
                                                 val t = pageOffset
                                                 if (t < 0) {
-                                                    // 当前页向左滑出时覆盖在下层之上
                                                     translationX = size.width * t
                                                     shadowElevation = 10f
                                                 } else {
@@ -343,37 +417,36 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                                     shadowElevation = 0f
                                                 }
                                             }
-                                            .background(bg)
-                                        else -> Modifier.fillMaxSize().background(bg)
-                                    }
-                                    Box(pageMod) {
-                                        Column(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(horizontal = 18.dp, vertical = 24.dp)
-                                        ) {
-                                        if (p == 0) {
-                                            Text(current?.name ?: title, fontSize = (fontSize + 2).sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = ((fontSize + 2) * 1.35f).sp)
-                                            Spacer(Modifier.height(16.dp))
+                                            .background(bg) else Modifier.fillMaxSize().background(bg)
+                                        Box(pageMod) {
+                                            Column(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(horizontal = 18.dp, vertical = 24.dp)
+                                            ) {
+                                                if (p == 0) {
+                                                    Text(current?.name ?: title, fontSize = (fontSize + 2).sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = ((fontSize + 2) * 1.35f).sp)
+                                                    Spacer(Modifier.height(16.dp))
+                                                }
+                                                Text(pages.getOrNull(p).orEmpty(), fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
+                                                Spacer(Modifier.height(40.dp))
+                                            }
                                         }
-                                        Text(pages.getOrNull(p).orEmpty(), fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
-                                        Spacer(Modifier.height(40.dp))
                                     }
+                                    // 点击区域：左/中/右（对齐参考的翻页交互）
+                                    val tapInteractionLeft = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val tapInteractionMid = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val tapInteractionRight = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    Row(Modifier.fillMaxSize()) {
+                                        Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionLeft) {
+                                            scope.launch { val prev = pagerState.currentPage - 1; if (prev >= 0) pagerState.animateScrollToPage(prev) else if (chapterIndex > 0) openChapter(chapterIndex - 1) }
+                                        })
+                                        Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionMid) { showOverlay = !showOverlay })
+                                        Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionRight) {
+                                            scope.launch { val next = pagerState.currentPage + 1; if (next < pages.size) pagerState.animateScrollToPage(next) else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
+                                        })
                                     }
-                                }
-                                // 点击区域：左/中/右（对齐参考的翻页交互）
-                                val tapInteractionLeft = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val tapInteractionMid = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val tapInteractionRight = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                Row(Modifier.fillMaxSize()) {
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionLeft) {
-                                        scope.launch { val prev = pagerState.currentPage - 1; if (prev >= 0) pagerState.animateScrollToPage(prev) else if (chapterIndex > 0) openChapter(chapterIndex - 1) }
-                                    })
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionMid) { showOverlay = !showOverlay })
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionRight) {
-                                        scope.launch { val next = pagerState.currentPage + 1; if (next < pages.size) pagerState.animateScrollToPage(next) else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
-                                    })
                                 }
                             }
                         }
@@ -597,6 +670,26 @@ private fun BottomMenuItem(icon: String, label: String, fg: Color, onClick: () -
         Spacer(Modifier.height(2.dp))
         Text(label, color = fg, fontSize = 12.sp)
     }
+}
+
+private fun drawWrappedText(canvas: android.graphics.Canvas, text: String, x: Float, startY: Float, maxWidth: Float, paint: android.graphics.Paint, lineHeight: Float): Float {
+    var y = startY
+    val paragraphs = text.replace("\r\n", "\n").split("\n")
+    for (para in paragraphs) {
+        if (para.isEmpty()) { y += lineHeight * 0.6f; continue }
+        var i = 0
+        while (i < para.length) {
+            val count = paint.breakText(para, i, para.length, true, maxWidth, null)
+            val end = (i + count).coerceAtMost(para.length)
+            if (end <= i) break
+            val line = para.substring(i, end)
+            canvas.drawText(line, x, y, paint)
+            y += lineHeight
+            i = end
+            if (y > canvas.height - lineHeight) return y
+        }
+    }
+    return y
 }
 
 private fun splitNovelPages(text: String, charsPerPage: Int): List<String> {
