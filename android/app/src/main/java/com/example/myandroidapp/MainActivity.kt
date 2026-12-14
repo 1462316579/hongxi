@@ -206,7 +206,8 @@ class MainActivity : ComponentActivity() {
                     ) {
                         composable("drama") {
                             DramaScreen(
-                                onOpenDetail = { vodId -> navController.navigate("drama/detail/$vodId") }
+                                onOpenDetail = { vodId -> navController.navigate("drama/detail/$vodId") },
+                                onOpenWatchTogether = { navController.navigate("watchTogether") }
                             )
                         }
                         composable(
