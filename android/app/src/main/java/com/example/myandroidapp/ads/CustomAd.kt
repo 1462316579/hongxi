@@ -2,8 +2,11 @@ package com.example.myandroidapp.ads
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -15,6 +18,7 @@ import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import kotlinx.coroutines.delay
 
 data class CustomAdvert(
     val id: Int = 0,
@@ -76,6 +80,7 @@ object CustomAdStore {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CustomAdWidget(
     position: Int,
@@ -90,29 +95,51 @@ fun CustomAdWidget(
     LaunchedEffect(Unit) { CustomAdStore.ensureLoaded() }
     val ads = CustomAdStore.forPosition(position)
     if (ads.isEmpty()) return
-    val ad = ads.first() // simple: show first; carousel could be added
+
+    fun openLink(ad: CustomAdvert) {
+        val link = ad.reqContent.trim()
+        if (link.isNotEmpty()) {
+            runCatching {
+                val uri = Uri.parse(link)
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = marginStart.dp, end = marginEnd.dp, top = marginTop.dp, bottom = marginBottom.dp)
             .height(height.dp)
             .clip(RoundedCornerShape(radius.dp))
-            .clickable {
-                val link = ad.reqContent.trim()
-                if (link.isNotEmpty()) {
-                    runCatching {
-                        val uri = Uri.parse(link)
-                        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
+    ) {
+        if (ads.size == 1) {
+            val ad = ads.first()
+            AsyncImage(
+                model = ApiClient.resolveUrl(ad.content),
+                contentDescription = ad.name,
+                modifier = Modifier.fillMaxSize().clickable { openLink(ad) },
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            val pagerState = rememberPagerState(pageCount = { ads.size })
+            LaunchedEffect(ads.size) {
+                while (ads.size > 1) {
+                    delay(3500)
+                    val next = (pagerState.currentPage + 1) % ads.size
+                    runCatching { pagerState.animateScrollToPage(next) }
                 }
             }
-    ) {
-        AsyncImage(
-            model = ApiClient.resolveUrl(ad.content),
-            contentDescription = ad.name,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                val ad = ads[page]
+                AsyncImage(
+                    model = ApiClient.resolveUrl(ad.content),
+                    contentDescription = ad.name,
+                    modifier = Modifier.fillMaxSize().clickable { openLink(ad) },
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
     }
 }
 

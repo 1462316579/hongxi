@@ -206,6 +206,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .tabIndicatorOffset(tabPositions[selectedTabIndex])
+                                .padding(horizontal = 14.dp)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFF00B0F0))
