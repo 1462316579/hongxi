@@ -342,6 +342,10 @@ class MainActivity : ComponentActivity() {
                                 onDevices = { navController.navigate("devices") },
                                 onTheme = { navController.navigate("themeSettings") },
                                 onAbout = { navController.navigate("about") },
+                                onToggleTheme = {
+                                    val next = if (dark) com.example.myandroidapp.data.settings.ThemeModePref.LIGHT else com.example.myandroidapp.data.settings.ThemeModePref.DARK
+                                    ThemeStore.setMode(next)
+                                },
                             )
                         }
                         composable("login") { LoginScreen(onBack = { navController.popBackStack() }) }
