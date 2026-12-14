@@ -65,6 +65,17 @@ fun DramaFeedCard(
 ) {
     val context = LocalContext.current
     val repository = remember { DramaRepository() }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var isResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val active = isActive && isResumed
 
     var detail by remember(item.vodId) { mutableStateOf<VideoDetail?>(null) }
     var loading by remember(item.vodId) { mutableStateOf(false) }
@@ -83,8 +94,8 @@ fun DramaFeedCard(
     }
 
     // 加载详情（仅在激活或首次需要时）
-    LaunchedEffect(item.vodId, isActive) {
-        if (!isActive || detail != null || loading) return@LaunchedEffect
+    LaunchedEffect(item.vodId, active) {
+        if (!active || detail != null || loading) return@LaunchedEffect
         loading = true
         error = null
         runCatching { repository.fetchDramaDetail(item.vodId) }
@@ -105,7 +116,7 @@ fun DramaFeedCard(
     val episodes = source?.episodes.orEmpty()
     val currentEpisode = episodes.getOrNull(episodeIndex)
 
-    DisposableEffect(exoPlayer, episodeIndex, episodes.size, isActive) {
+    DisposableEffect(exoPlayer, episodeIndex, episodes.size, active) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
@@ -127,8 +138,8 @@ fun DramaFeedCard(
     }
 
     // 解析并播放当前集
-    LaunchedEffect(isActive, currentEpisode?.url, source?.code, source?.ps, source?.type, source?.parseUrl, episodeIndex, sourceIndex) {
-        if (!isActive) {
+    LaunchedEffect(active, currentEpisode?.url, source?.code, source?.ps, source?.type, source?.parseUrl, episodeIndex, sourceIndex) {
+        if (!active) {
             exoPlayer.pause()
             return@LaunchedEffect
         }
@@ -159,8 +170,8 @@ fun DramaFeedCard(
         exoPlayer.playWhenReady = true
     }
 
-    DisposableEffect(isActive) {
-        if (!isActive) {
+    DisposableEffect(active) {
+        if (!active) {
             exoPlayer.pause()
         }
         onDispose { }
@@ -188,12 +199,12 @@ fun DramaFeedCard(
         }
 
         // 播放器
-        if (isActive && currentEpisode != null) {
+        if (active && currentEpisode != null) {
             var isPlaying by remember(item.vodId) { mutableStateOf(false) }
             var positionMs by remember(item.vodId) { mutableLongStateOf(0L) }
             var durationMs by remember(item.vodId) { mutableLongStateOf(0L) }
-            LaunchedEffect(isActive, item.vodId) {
-                while (isActive) {
+            LaunchedEffect(active, item.vodId) {
+                while (active) {
                     isPlaying = exoPlayer.isPlaying
                     positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
@@ -294,13 +305,13 @@ fun DramaFeedCard(
 
         // 加载/错误状态
         when {
-            loading || (isActive && isBuffering && error == null && currentEpisode != null) -> {
+            loading || (active && isBuffering && error == null && currentEpisode != null) -> {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
                     color = Color.White
                 )
             }
-            error != null && isActive -> {
+            error != null && active -> {
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -312,7 +323,7 @@ fun DramaFeedCard(
                     Text("上滑/下滑切换短剧", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            !isActive -> {
+            !active && isResumed -> {
                 AppIcon(
                     name = "play_arrow_rounded",
                     contentDescription = null,
@@ -323,6 +334,7 @@ fun DramaFeedCard(
             }
         }
 
+        if (isResumed) {
         // 右侧操作列（对齐参考：换源/收藏/评论/点赞/下载/分享）
         Column(
             modifier = Modifier
@@ -407,6 +419,7 @@ fun DramaFeedCard(
                     AppIcon("chevron_right_rounded", contentDescription = null, tint = Color.White, size = 16.sp)
                 }
             }
+        }
         }
     }
 }
