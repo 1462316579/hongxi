@@ -64,7 +64,9 @@ fun VideoDetailScreen(
     var isFav by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var showSourceSheet by remember { mutableStateOf(false) }
-    var showEpisodeSheet by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
+    var showEpisodeSheet by remember { mutableStateOf(false) }
+    var showDownloadSheet by remember { mutableStateOf(false) }
+    var resolvedPlayUrl by remember { mutableStateOf("") } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -193,6 +195,7 @@ fun VideoDetailScreen(
             parseApi = source?.parseUrl.orEmpty(),
         )
         if (resolved.isBlank()) { playError = "无法解析播放地址"; buffering = false; return@LaunchedEffect }
+        resolvedPlayUrl = resolved
         exoPlayer.stop(); exoPlayer.clearMediaItems()
         exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(resolved)))
         exoPlayer.prepare(); exoPlayer.playWhenReady = true
@@ -310,7 +313,7 @@ fun VideoDetailScreen(
                                 bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
                                 modifier = Modifier.weight(1f)
                             )
-                            ActionIcon("download_rounded", "下载", onClick = { android.widget.Toast.makeText(context, "请在播放源中选择下载", android.widget.Toast.LENGTH_SHORT).show() }, modifier = Modifier.weight(1f))
+                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
                             ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
                             ActionIcon("share_rounded", "分享", onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
@@ -545,6 +548,54 @@ fun VideoDetailScreen(
         }
     }
 
+    if (showDownloadSheet) {
+        ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("下载", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                val currentName = episodes.getOrNull(episodeIndex)?.name?.ifBlank { "第${episodeIndex + 1}集" } ?: "当前集"
+                Text("当前：${detail?.vodName.orEmpty()} - $currentName", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        val url = resolvedPlayUrl
+                        if (url.isBlank()) {
+                            android.widget.Toast.makeText(context, "当前播放地址未就绪，请先播放", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            com.example.myandroidapp.data.download.DownloadManager.enqueue(
+                                context,
+                                "${detail?.vodName.orEmpty()}-$currentName",
+                                url
+                            )
+                            android.widget.Toast.makeText(context, "已加入下载", android.widget.Toast.LENGTH_SHORT).show()
+                            showDownloadSheet = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("下载当前播放（已解析）") }
+                Spacer(Modifier.height(10.dp))
+                Text("选择集数（切换后返回下载）", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(episodes) { idx, ep ->
+                        val selected = idx == episodeIndex
+                        Box(
+                            modifier = Modifier
+                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                .clickable { episodeIndex = idx }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(ep.name.ifBlank { "第${idx + 1}集" }, color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151), fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
     if (showEpisodeSheet && episodes.isNotEmpty()) {
         ModalBottomSheet(onDismissRequest = { showEpisodeSheet = false }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -641,24 +692,37 @@ private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, o
     val likes = c.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val uid = c.get("user_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val myId = SessionManager.user?.id ?: 0
+    val initial = name.trim().firstOrNull()?.toString() ?: "用"
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(content, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("点赞 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
-            Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onReply))
-            if (myId > 0 && uid == myId) {
-                Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(36.dp).background(Color(0xFFE8EEF7), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(initial, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5B6B82))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.weight(1f))
+                    if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("赞 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
+                    Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onReply))
+                    if (myId > 0 && uid == myId) {
+                        Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
+                    }
+                }
             }
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
 }
 
 @Composable
@@ -668,17 +732,33 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
     val score = r.get("score")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asString ?: ""
     val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
     val likes = r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+    val initial = name.trim().firstOrNull()?.toString() ?: "用"
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            if (score.isNotBlank()) Text("${score}分", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(36.dp).background(Color(0xFFFFF4E5), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(initial, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB7791F))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(8.dp))
+                    if (score.isNotBlank()) {
+                        Text("${score}分", color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("有用 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
+            }
         }
-        if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(content, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(6.dp))
-        Text("有用 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
 }
