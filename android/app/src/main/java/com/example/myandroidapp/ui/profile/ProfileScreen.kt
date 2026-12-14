@@ -31,6 +31,10 @@ import com.example.myandroidapp.data.history.HistoryStore
 import com.example.myandroidapp.data.history.LocalHistoryItem
 import com.example.myandroidapp.data.model.VideoItem
 import com.example.myandroidapp.data.session.SessionManager
+import com.example.myandroidapp.ads.AdManager
+import com.example.myandroidapp.ads.AdIds
+import com.yufeng.listener.AdError
+import com.yufeng.listener.YFRewardAdListener
 
 @Composable
 fun ProfileScreen(
@@ -61,6 +65,8 @@ fun ProfileScreen(
     val history = remember { mutableStateListOf<LocalHistoryItem>() }
     val continueItems = remember { mutableStateListOf<VideoItem>() }
     val customMenus = remember { mutableStateListOf<Pair<String, String>>() } // name to url
+    var showSponsorInfo by remember { mutableStateOf(false) }
+    var sponsorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         runCatching { ApiClient.api.getCustomMenus() }.onSuccess { el ->
@@ -256,7 +262,22 @@ fun ProfileScreen(
         ) {
             Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Text("支持我们，帮助平台持续运营", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Surface(color = Color.Black, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable { if (loggedIn) onTasks() else onLogin() }) {
+                Surface(color = Color.Black, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable {
+                    val activity = context as? android.app.Activity
+                    if (activity == null) { showSponsorInfo = true; return@clickable }
+                    if (!AdManager.isReady(AdIds.REWARD_TASK)) { showSponsorInfo = true; return@clickable }
+                    runCatching {
+                        AdManager.loadReward(activity, AdIds.REWARD_TASK, object : YFRewardAdListener {
+                            override fun onLoaded() {}
+                            override fun onExposure() {}
+                            override fun onError(p0: AdError?) { sponsorMsg = "广告加载失败：${p0?.code ?: ""}" }
+                            override fun onClose() {}
+                            override fun onClick() {}
+                            override fun onReward(p0: MutableMap<String, Any>?) { sponsorMsg = "感谢赞助支持！" }
+                            override fun onVideoComplete() {}
+                        })
+                    }.onFailure { showSponsorInfo = true }
+                }) {
                     Text("赞助", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
                 }
             }
@@ -309,6 +330,23 @@ fun ProfileScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showSponsorInfo) {
+        AlertDialog(
+            onDismissRequest = { showSponsorInfo = false },
+            title = { Text("赞助") },
+            text = { Text("当前暂未配置激励广告，感谢您的支持。") },
+            confirmButton = { TextButton(onClick = { showSponsorInfo = false }) { Text("知道了") } }
+        )
+    }
+    if (sponsorMsg != null) {
+        AlertDialog(
+            onDismissRequest = { sponsorMsg = null },
+            title = { Text("赞助") },
+            text = { Text(sponsorMsg ?: "") },
+            confirmButton = { TextButton(onClick = { sponsorMsg = null }) { Text("知道了") } }
+        )
     }
 }
 
