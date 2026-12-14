@@ -12,6 +12,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.myandroidapp.ads.BannerAdView
+import com.example.myandroidapp.ads.CustomAdWidget
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.CategoryItem
 import com.example.myandroidapp.data.model.VideoItem
@@ -192,12 +194,24 @@ fun HomeScreen(
             }
 
             // 分类Tab（推荐 + 分类）- 对齐 maccms10-app 样式
+            val selectedTabIndex = tabs.indexOfFirst { it.typeId == selectedTypeId }.coerceAtLeast(0)
             ScrollableTabRow(
-                selectedTabIndex = tabs.indexOfFirst { it.typeId == selectedTypeId }.coerceAtLeast(0),
+                selectedTabIndex = selectedTabIndex,
                 edgePadding = 16.dp,
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.primary,
-                divider = {}
+                divider = {},
+                indicator = { tabPositions ->
+                    if (selectedTabIndex < tabPositions.size) {
+                        Box(
+                            Modifier
+                                .tabIndicatorOffset(tabPositions[selectedTabIndex])
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF00B0F0))
+                        )
+                    }
+                }
             ) {
                 tabs.forEach { tab ->
                     val selected = tab.typeId == selectedTypeId
@@ -233,11 +247,11 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
-                        // 对齐 maccms10-app: 自定义广告位2
+                        // 对齐 maccms10-app: 自定义广告 position=2 (首页轮播上方)
                         item {
-                            BannerAdView(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
+                            CustomAdWidget(position = 2, height = 180, marginStart = 8, marginEnd = 8, marginTop = 8, marginBottom = 0)
                         }
-                        // Banner
+                        // Banner（对齐 maccms10-app: padding 8, height 200, radius 8）
                         if (banners.isNotEmpty()) {
                             item {
                                 val pagerState = rememberPagerState(pageCount = { banners.size })
@@ -256,15 +270,6 @@ fun HomeScreen(
                                                 contentDescription = b.vodName,
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop
-                                            )
-                                            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
-                                            Text(
-                                                text = b.vodName,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                                             )
                                         }
                                     }
@@ -288,11 +293,9 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        // 对齐 maccms10-app: 广告位0/1
-                        item {
-                            BannerAdView(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
-                        }
-                        item { Spacer(Modifier.height(4.dp)) }
+                        // 对齐 maccms10-app: 自定义广告 position=0 / position=1
+                        item { CustomAdWidget(position = 0, height = 90) }
+                        item { CustomAdWidget(position = 1, height = 70) }
 
                         // 分类模块（对齐 maccms10-app：每个顶级分类一个模块；电影前插入热播）
                         topCategories.forEach { cat ->
