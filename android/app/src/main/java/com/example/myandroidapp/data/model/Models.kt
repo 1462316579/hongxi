@@ -80,6 +80,8 @@ data class VideoDetail(
     @SerializedName("vod_hits_day") val vodHitsDay: Int = 0,
     @SerializedName("vod_hits_week") val vodHitsWeek: Int = 0,
     @SerializedName("vod_hits_month") val vodHitsMonth: Int = 0,
+    @SerializedName("type_name") val typeName: String = "",
+    @SerializedName("vod_class") val vodClass: String = "",
     @SerializedName("play_list") val playList: List<PlaySource> = emptyList(),
 )
 

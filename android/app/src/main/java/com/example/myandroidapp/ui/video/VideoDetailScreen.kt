@@ -665,19 +665,24 @@ fun VideoDetailScreen(
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val typeTag = listOfNotNull(detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodLang.takeIf { it.isNotBlank() }).firstOrNull()
-                                        if (!typeTag.isNullOrBlank()) {
+                                        val typeTag = detail!!.typeName.ifBlank { detail!!.vodClass }.trim()
+                                        if (typeTag.isNotBlank()) {
                                             Box(Modifier.background(Color(0xFFEAF7F1), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
                                                 Text(typeTag, fontSize = 11.sp, color = Color(0xFF2FA36B), fontWeight = FontWeight.Medium)
                                             }
                                             Spacer(Modifier.width(8.dp))
                                         }
-                                        val statusText = detail!!.vodRemarks.ifBlank { if (episodes.isNotEmpty()) "共${episodes.size}集" else "" }
+                                        val statusText = when {
+                                            detail!!.vodRemarks.isNotBlank() && episodes.isNotEmpty() && !detail!!.vodRemarks.contains("集") -> "${detail!!.vodRemarks} 共${episodes.size}集"
+                                            detail!!.vodRemarks.isNotBlank() -> detail!!.vodRemarks
+                                            episodes.isNotEmpty() -> "共${episodes.size}集"
+                                            else -> ""
+                                        }
                                         if (statusText.isNotBlank()) {
                                             Text(statusText, fontSize = 12.sp, color = Color(0xFF6B7280), maxLines = 1)
-                                            Spacer(Modifier.width(8.dp))
                                         }
                                         if (avgScore.isNotBlank()) {
+                                            if (statusText.isNotBlank()) Spacer(Modifier.width(8.dp))
                                             Box(Modifier.background(Color(0xFFFFF7E6), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
                                                 Text("豆瓣 $avgScore", fontSize = 11.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Medium)
                                             }
@@ -698,9 +703,9 @@ fun VideoDetailScreen(
                                     }
                                     Text(subLine, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color(0xFF6B7280))
                                     Spacer(Modifier.height(6.dp))
-                                    val hitsText = if (detail!!.vodHits > 0) "${detail!!.vodHits} 人在看" else null
+                                    val hitsText = "${detail!!.vodHits} 人在看"
                                     Text(
-                                        hitsText ?: listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, "精彩内容持续更新").joinToString(" · "),
+                                        hitsText,
                                         fontSize = 12.sp,
                                         color = Color(0xFF9CA3AF),
                                         maxLines = 1,
