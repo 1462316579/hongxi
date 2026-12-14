@@ -63,7 +63,8 @@ fun VideoDetailScreen(
     var retryNonce by remember { mutableIntStateOf(0) }
     var isFav by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
-    var showSourceSheet by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
+    var showSourceSheet by remember { mutableStateOf(false) }
+    var showEpisodeSheet by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -403,7 +404,6 @@ fun VideoDetailScreen(
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
-                                        var expandedEpisodes by remember { mutableStateOf(false) }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
                                                 AppIcon("menu_book_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
@@ -411,54 +411,30 @@ fun VideoDetailScreen(
                                             Spacer(Modifier.width(8.dp))
                                             Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                             Spacer(Modifier.weight(1f))
-                                            Row(modifier = Modifier.clickable { expandedEpisodes = !expandedEpisodes }, verticalAlignment = Alignment.CenterVertically) {
-                                                Text(if (expandedEpisodes) "收起" else "展开", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Row(modifier = Modifier.clickable { showEpisodeSheet = true }, verticalAlignment = Alignment.CenterVertically) {
+                                                Text("展开", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
                                             }
                                         }
                                         Spacer(Modifier.height(12.dp))
-                                        if (expandedEpisodes) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                episodes.chunked(4).forEach { rowEps ->
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                                        rowEps.forEach { ep ->
-                                                            val idx = episodes.indexOf(ep)
-                                                            val selected = idx == episodeIndex
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                                    .clickable { episodeIndex = idx }
-                                                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Text(ep.name.ifBlank { "第${idx + 1}集" }, color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
-                                                            }
-                                                        }
-                                                        repeat((4 - rowEps.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                itemsIndexed(episodes) { idx, ep ->
-                                                    val selected = idx == episodeIndex
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                            .clickable { episodeIndex = idx }
-                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            ep.name.ifBlank { "第${idx + 1}集" },
-                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                            fontSize = 13.sp,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            itemsIndexed(episodes) { idx, ep ->
+                                                val selected = idx == episodeIndex
+                                                Box(
+                                                    modifier = Modifier
+                                                        .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                        .clickable { episodeIndex = idx }
+                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        ep.name.ifBlank { "第${idx + 1}集" },
+                                                        color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        fontSize = 13.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
                                         }
@@ -565,6 +541,47 @@ fun VideoDetailScreen(
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                 }
+            }
+        }
+    }
+
+    if (showEpisodeSheet && episodes.isNotEmpty()) {
+        ModalBottomSheet(onDismissRequest = { showEpisodeSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("选集", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                ) {
+                    items(episodes.size) { idx ->
+                        val ep = episodes[idx]
+                        val selected = idx == episodeIndex
+                        Box(
+                            modifier = Modifier
+                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                .clickable { episodeIndex = idx; showEpisodeSheet = false }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                ep.name.ifBlank { "第${idx + 1}集" },
+                                color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
