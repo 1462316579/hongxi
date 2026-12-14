@@ -151,79 +151,91 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
 
     val current = chapters.getOrNull(chapterIndex)
 
-    Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
-        TopAppBar(
-            title = { Text(current?.name ?: title, maxLines = 1) },
-            navigationIcon = { IconButton(onClick = { if (reading) { reading = false } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
-            actions = {
-                if (reading && images.isNotEmpty()) {
-                    TextButton(onClick = { mode = if (mode == "page") "scroll" else "page" }) {
-                        Text(if (mode == "page") "翻页" else "滚动", color = MaterialTheme.colorScheme.primary)
-                    }
-                    Text("${chapterIndex + 1}/${chapters.size}", modifier = Modifier.padding(end = 8.dp))
-                }
-            }
-        )
-    }, bottomBar = {
-        if (reading && chapters.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一章") }
-                TextButton(onClick = { reading = false }) { Text("目录") }
-                TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) { Text("下一章") }
-            }
-        }
-    }) { inner ->
-        when {
-            loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            error != null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
-            !reading -> {
-                LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Text("章节列表（共${chapters.size}章）", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)) }
-                    itemsIndexed(chapters) { index, ch ->
-                        val isCurrent = index == chapterIndex
-                        Surface(tonalElevation = if (isCurrent) 3.dp else 1.dp, color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().clickable { openChapter(index) }) {
-                            Text(ch.name.ifBlank { "章节 ${index + 1}" }, modifier = Modifier.padding(14.dp), fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal)
-                        }
-                    }
-                }
-            }
-            loadingChapter -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            readError != null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text(readError ?: "加载失败") }
-            images.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("无图片") }
-            else -> {
-                if (mode == "scroll") {
-                    LazyColumn(Modifier.fillMaxSize().padding(inner).background(Color.Black)) {
-                        itemsIndexed(images) { index, img ->
-                            AsyncImage(
-                                model = ApiClient.resolveUrl(img),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxWidth(),
-                                contentScale = ContentScale.FillWidth
-                            )
-                        }
-                    }
-                } else {
-                    val pagerState = rememberPagerState(pageCount = { images.size })
-                    // 保存图片页进度
-                    LaunchedEffect(pagerState.currentPage, chapterIndex) {
-                        ReadingStore.saveProgress(context, progressKey, chapterIndex, pagerState.currentPage)
-                    }
-                    Box(Modifier.fillMaxSize().padding(inner).background(Color.Black)) {
-                        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                            AsyncImage(
-                                model = ApiClient.resolveUrl(images[page]),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-                        // 页码指示
-                        Text(
-                            "${pagerState.currentPage + 1}/${images.size}",
-                            color = Color.White,
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).background(Color.Black.copy(alpha = 0.45f), shape = MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp)
+    var showControls by remember { mutableStateOf(true) }
+
+    Scaffold(containerColor = Color.Transparent) { inner ->
+        Box(Modifier.fillMaxSize().padding(inner)) {
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
+                !reading -> {
+                    Column(Modifier.fillMaxSize()) {
+                        TopAppBar(
+                            title = { Text(title, maxLines = 1) },
+                            navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }
                         )
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { Text("章节列表（共${chapters.size}章）", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)) }
+                            itemsIndexed(chapters) { index, ch ->
+                                val isCurrent = index == chapterIndex
+                                Surface(tonalElevation = if (isCurrent) 3.dp else 1.dp, color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().clickable { openChapter(index) }) {
+                                    Text(ch.name.ifBlank { "章节 ${index + 1}" }, modifier = Modifier.padding(14.dp), fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal)
+                                }
+                            }
+                        }
+                    }
+                }
+                loadingChapter -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                readError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(readError ?: "加载失败") }
+                images.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("无图片") }
+                else -> {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        if (mode == "scroll") {
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                itemsIndexed(images) { _, img ->
+                                    AsyncImage(
+                                        model = ApiClient.resolveUrl(img),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxWidth().clickable { showControls = !showControls },
+                                        contentScale = ContentScale.FillWidth
+                                    )
+                                }
+                            }
+                        } else {
+                            val pagerState = rememberPagerState(pageCount = { images.size })
+                            LaunchedEffect(pagerState.currentPage, chapterIndex) {
+                                ReadingStore.saveProgress(context, progressKey, chapterIndex, pagerState.currentPage)
+                            }
+                            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                                AsyncImage(
+                                    model = ApiClient.resolveUrl(images[page]),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize().clickable { showControls = !showControls },
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            Text(
+                                "${pagerState.currentPage + 1}/${images.size}",
+                                color = Color.White,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp).background(Color.Black.copy(alpha = 0.45f), shape = MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        if (showControls) {
+                            Surface(color = Color.Black.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                                    Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                    TextButton(onClick = { mode = if (mode == "page") "scroll" else "page" }) {
+                                        Text(if (mode == "page") "翻页" else "滚动", color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showControls && chapters.isNotEmpty()) {
+                            Surface(color = Color.Black.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text("${chapterIndex + 1} / ${chapters.size}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一话", color = Color.White) }
+                                        TextButton(onClick = { reading = false; showControls = true }) { Text("目录", color = Color.White) }
+                                        TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) { Text("下一话", color = Color.White) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
