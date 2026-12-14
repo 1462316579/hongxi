@@ -1511,6 +1511,7 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
     val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
     val likes = r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val initial = name.trim().firstOrNull()?.toString() ?: "用"
+    val scoreNum = score.toFloatOrNull()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
@@ -1526,7 +1527,11 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
                     Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(8.dp))
                     if (score.isNotBlank()) {
-                        Text("${score}分", color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFF59E0B), size = 14.sp)
+                            Spacer(Modifier.width(2.dp))
+                            Text(score, color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1534,7 +1539,11 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("有用 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
+                Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon("thumb_up_alt_outlined", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (likes > 0) "$likes" else "有用", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
