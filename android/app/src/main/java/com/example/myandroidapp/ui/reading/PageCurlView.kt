@@ -68,7 +68,7 @@ class PageCurlView @JvmOverloads constructor(
     private var animStart = PointF()
     private var animEnd = PointF()
     private var animStartMs = 0L
-    private val animDuration = 260L
+    private val animDuration = 450L
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -115,12 +115,12 @@ class PageCurlView @JvmOverloads constructor(
         dragging = false
         if (toNext) {
             corner.set(widthPx.toFloat(), heightPx.toFloat())
-            animStart.set(widthPx * 0.9f, heightPx * 0.85f)
-            animEnd.set(-widthPx * 0.2f, heightPx * 0.75f)
+            animStart.set(widthPx * 0.98f, heightPx * 0.65f)
+            animEnd.set(-widthPx * 0.25f, heightPx * 0.65f)
         } else {
             corner.set(0f, heightPx.toFloat())
-            animStart.set(widthPx * 0.1f, heightPx * 0.85f)
-            animEnd.set(widthPx * 1.2f, heightPx * 0.75f)
+            animStart.set(widthPx * 0.02f, heightPx * 0.65f)
+            animEnd.set(widthPx * 1.25f, heightPx * 0.65f)
         }
         touch.set(animStart)
         animStartMs = System.currentTimeMillis()
