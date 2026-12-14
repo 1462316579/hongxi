@@ -4,8 +4,17 @@ import com.example.myandroidapp.ui.icon.AppIcon
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -17,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +78,13 @@ fun VideoDetailScreen(
     var showEpisodeSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var resolvedPlayUrl by remember { mutableStateOf("") }
-    var playing by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
+    var playing by remember { mutableStateOf(false) }
+    var isFullscreen by remember { mutableStateOf(false) }
+    var isLocked by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var danmakuEnabled by remember { mutableStateOf(false) }
+    var danmakuInput by remember { mutableStateOf("") }
+    val danmakus = remember { mutableStateListOf<String>() } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -171,6 +187,28 @@ fun VideoDetailScreen(
     val episodes = source?.episodes.orEmpty()
     val current = episodes.getOrNull(episodeIndex)
 
+    val activity = context as? android.app.Activity
+    LaunchedEffect(isFullscreen) {
+        val act = activity ?: return@LaunchedEffect
+        if (isFullscreen) {
+            act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            androidx.core.view.WindowInsetsControllerCompat(act.window, act.window.decorView).let { c ->
+                c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            androidx.core.view.WindowInsetsControllerCompat(act.window, act.window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            val act = activity ?: return@onDispose
+            act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            androidx.core.view.WindowInsetsControllerCompat(act.window, act.window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     LaunchedEffect(detail?.vodId, episodeIndex, sourceIndex) {
         val d = detail ?: return@LaunchedEffect
         interactionRepo.reportHistory(d.vodId, d.vodName, d.vodPic, mid = 1, episodeIndex = episodeIndex, context = context)
@@ -215,6 +253,7 @@ fun VideoDetailScreen(
                     var showPlayerControls by remember { mutableStateOf(true) }
                     var playerPos by remember { mutableLongStateOf(0L) }
                     var playerDur by remember { mutableLongStateOf(0L) }
+                    var gestureHint by remember { mutableStateOf<String?>(null) }
                     LaunchedEffect(showPlayerControls) {
                         while (showPlayerControls) {
                             playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -223,12 +262,129 @@ fun VideoDetailScreen(
                             kotlinx.coroutines.delay(500)
                         }
                     }
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).clickable { showPlayerControls = !showPlayerControls }) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .background(Color.Black)
+                            .pointerInput(isLocked, playerDur) {
+                                detectTapGestures(onTap = { if (!isLocked) showPlayerControls = !showPlayerControls })
+                            }
+                            .pointerInput(isLocked, playerDur) {
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var startPos = 0L
+                                var mode: String? = null // seek / brightness / volume
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        if (isLocked) return@detectDragGestures
+                                        totalDx = 0f; totalDy = 0f; startPos = exoPlayer.currentPosition; mode = null
+                                    },
+                                    onDragEnd = { gestureHint = null; mode = null },
+                                    onDragCancel = { gestureHint = null; mode = null },
+                                    onDrag = { change, dragAmount ->
+                                        if (isLocked) return@detectDragGestures
+                                        change.consume()
+                                        totalDx += dragAmount.x
+                                        totalDy += dragAmount.y
+                                        if (mode == null) {
+                                            mode = if (kotlin.math.abs(totalDx) > kotlin.math.abs(totalDy)) "seek" else {
+                                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                                if (change.position.x < w / 2f) "brightness" else "volume"
+                                            }
+                                        }
+                                        when (mode) {
+                                            "seek" -> {
+                                                val dur = exoPlayer.duration.coerceAtLeast(0L)
+                                                if (dur > 0) {
+                                                    val delta = (totalDx / size.width.toFloat().coerceAtLeast(1f) * dur.toFloat() * 0.8f).toLong()
+                                                    val target = (startPos + delta).coerceIn(0L, dur)
+                                                    exoPlayer.seekTo(target)
+                                                    playerPos = target
+                                                    gestureHint = "进度 ${formatMs(target)} / ${formatMs(dur)}"
+                                                }
+                                            }
+                                            "brightness" -> {
+                                                val act = context as? android.app.Activity
+                                                if (act != null) {
+                                                    val lp = act.window.attributes
+                                                    val current = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
+                                                    val next = (current - totalDy / size.height.toFloat().coerceAtLeast(1f) * 0.8f).coerceIn(0.05f, 1f)
+                                                    lp.screenBrightness = next
+                                                    act.window.attributes = lp
+                                                    gestureHint = "亮度 ${(next * 100).toInt()}%"
+                                                }
+                                            }
+                                            "volume" -> {
+                                                val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                                                if (am != null) {
+                                                    val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                                    val cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                                                    val deltaSteps = (-totalDy / size.height.toFloat().coerceAtLeast(1f) * max.toFloat() * 0.8f).toInt()
+                                                    // apply incrementally based on total drag; simpler: recompute from base
+                                                    val base = cur
+                                                    val targetVol = (base + if (dragAmount.y < 0) 0 else 0).coerceIn(0, max)
+                                                    val newVol = (cur + (if (dragAmount.y < 0) 1 else if (dragAmount.y > 0) -1 else 0)).coerceIn(0, max)
+                                                    if (kotlin.math.abs(dragAmount.y) > 6f) {
+                                                        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, newVol, 0)
+                                                        gestureHint = "音量 ${(newVol * 100 / max)}%"
+                                                    } else {
+                                                        gestureHint = "音量 ${(cur * 100 / max)}%"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
                         AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
                         if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
                         if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
+                        if (gestureHint != null) {
+                            Box(Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                                Text(gestureHint ?: "", color = Color.White, fontSize = 14.sp)
+                            }
+                        }
 
-                        if (showPlayerControls) {
+                        if (danmakuEnabled && danmakus.isNotEmpty()) {
+                            val transition = rememberInfiniteTransition(label = "danmaku")
+                            Box(Modifier.fillMaxSize().padding(top = 36.dp, bottom = 52.dp)) {
+                                danmakus.take(6).forEachIndexed { i, text ->
+                                    val x by transition.animateFloat(
+                                        initialValue = 1f,
+                                        targetValue = -1.2f,
+                                        animationSpec = infiniteRepeatable(
+                                            animation = tween(durationMillis = 7000 + i * 800, easing = LinearEasing),
+                                            repeatMode = RepeatMode.Restart
+                                        ),
+                                        label = "dm$i"
+                                    )
+                                    Text(
+                                        text = text,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(top = (i * 26).dp)
+                                            .graphicsLayer { translationX = x * (size.width + 300f) }
+                                            .background(Color.Black.copy(alpha = 0.20f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isLocked) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                                Text(
+                                    "解锁",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(end = 16.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).clickable { isLocked = false }.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        } else if (showPlayerControls) {
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
                             // 顶部渐变 + 返回/分享
                             Box(
@@ -273,38 +429,59 @@ fun VideoDetailScreen(
                                     Text(" / ", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
                                     Text(formatMs(dur), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
                                     Spacer(Modifier.weight(1f))
-                                    Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 8.dp, vertical = 4.dp))
-                                    Text(if (playing) "暂停" else "播放", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text("${playbackSpeed}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
+                                        val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                                        val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
+                                        playbackSpeed = next
+                                        exoPlayer.setPlaybackSpeed(next)
+                                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    Text("下一集", color = if (episodeIndex < episodes.size - 1) Color.White else Color.White.copy(alpha = 0.4f), fontSize = 12.sp, modifier = Modifier.clickable {
+                                        if (episodeIndex < episodes.size - 1) episodeIndex++ else android.widget.Toast.makeText(context, "已经是最后一集", android.widget.Toast.LENGTH_SHORT).show()
+                                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    Text("锁定", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { isLocked = true }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    Text(if (isFullscreen) "退出全屏" else "全屏", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { isFullscreen = !isFullscreen }.padding(horizontal = 6.dp, vertical = 4.dp))
                                 }
                             }
                         }
                     }
                 }
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AssistChip(onClick = {
-                            val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
-                            val cur = exoPlayer.playbackParameters.speed
-                            val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
-                            exoPlayer.setPlaybackSpeed(next)
-                            android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
-                        }, label = { Text("倍速") }, leadingIcon = { AppIcon("tune_rounded", contentDescription = null, size = 16.sp) })
-                        AssistChip(onClick = { android.widget.Toast.makeText(context, "弹幕功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("弹幕") }, leadingIcon = { AppIcon("subtitles_rounded", contentDescription = null, size = 16.sp) })
-                        AssistChip(onClick = { android.widget.Toast.makeText(context, "投屏功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("投屏") }, leadingIcon = { AppIcon("cast_connected_rounded", contentDescription = null, size = 16.sp) })
-                        AssistChip(onClick = {
-                            val act = context as? android.app.Activity
-                            if (act != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                val params = android.app.PictureInPictureParams.Builder()
-                                    .setAspectRatio(android.util.Rational(16, 9))
-                                    .build()
-                                runCatching { act.enterPictureInPictureMode(params) }
-                            } else {
-                                android.widget.Toast.makeText(context, "当前系统不支持画中画", android.widget.Toast.LENGTH_SHORT).show()
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AssistChip(onClick = {
+                                val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                                val cur = exoPlayer.playbackParameters.speed
+                                val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
+                                playbackSpeed = next
+                                exoPlayer.setPlaybackSpeed(next)
+                                android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
+                            }, label = { Text("倍速 ${playbackSpeed}x") }, leadingIcon = { AppIcon("tune_rounded", contentDescription = null, size = 16.sp) })
+                            AssistChip(onClick = { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }, label = { Text(if (danmakuEnabled) "弹幕开" else "弹幕") }, leadingIcon = { AppIcon("subtitles_rounded", contentDescription = null, size = 16.sp) })
+                            AssistChip(onClick = { android.widget.Toast.makeText(context, "投屏功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("投屏") }, leadingIcon = { AppIcon("cast_connected_rounded", contentDescription = null, size = 16.sp) })
+                            AssistChip(onClick = {
+                                val act = context as? android.app.Activity
+                                if (act != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                    val params = android.app.PictureInPictureParams.Builder()
+                                        .setAspectRatio(android.util.Rational(16, 9))
+                                        .build()
+                                    runCatching { act.enterPictureInPictureMode(params) }
+                                } else {
+                                    android.widget.Toast.makeText(context, "当前系统不支持画中画", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }, label = { Text("画中画") }, leadingIcon = { AppIcon("picture_in_picture_alt", contentDescription = null, size = 16.sp) })
+                        }
+                        if (danmakuEnabled) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = danmakuInput, onValueChange = { danmakuInput = it }, modifier = Modifier.weight(1f), placeholder = { Text("发弹幕...") }, singleLine = true, shape = RoundedCornerShape(10.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Button(onClick = {
+                                    val t = danmakuInput.trim()
+                                    if (t.isNotEmpty()) { danmakus.add(t); danmakuInput = "" }
+                                }, shape = RoundedCornerShape(10.dp)) { Text("发送") }
                             }
-                        }, label = { Text("画中画") }, leadingIcon = { AppIcon("picture_in_picture_alt", contentDescription = null, size = 16.sp) })
+                        }
                     }
                 }
                 item {
