@@ -308,41 +308,58 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                     val pageOffset = ((pagerState.currentPage - p) + pagerState.currentPageOffsetFraction)
                                     val isSimulation = turnMode == TurnMode.Simulation
                                     val isCover = turnMode == TurnMode.Cover
-                                    Column(
-                                        Modifier
+                                    val pageMod = when {
+                                        isSimulation -> Modifier
                                             .fillMaxSize()
                                             .graphicsLayer {
-                                                when {
-                                                    isSimulation -> {
-                                                        // 仿真翻页：翻转+阴影感（近似书页翻动）
-                                                        val rot = (pageOffset * 30f).coerceIn(-30f, 30f)
-                                                        rotationY = rot
-                                                        cameraDistance = 12f * density
-                                                        val scale = 1f - (kotlin.math.abs(pageOffset) * 0.06f).coerceIn(0f, 0.06f)
-                                                        scaleX = scale
-                                                        scaleY = scale
-                                                        shadowElevation = if (kotlin.math.abs(pageOffset) > 0.01f) 8f else 0f
-                                                    }
-                                                    isCover -> {
-                                                        // 覆盖：当前页上层滑动感
-                                                        translationX = if (pageOffset < 0) size.width * pageOffset else 0f
-                                                        alpha = if (pageOffset > 1f || pageOffset < -1f) 0f else 1f
-                                                    }
-                                                    else -> {
-                                                        // 平移：默认 pager 平移
-                                                    }
+                                                // 仿真翻页：以右/左边为折页轴的卷曲近似效果
+                                                val t = pageOffset.coerceIn(-1f, 1f)
+                                                val absT = kotlin.math.abs(t)
+                                                cameraDistance = 14f * density
+                                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
+                                                    if (t >= 0f) 0f else 1f,
+                                                    0.5f
+                                                )
+                                                rotationY = -t * 28f
+                                                translationX = -t * size.width * 0.06f
+                                                val s = 1f - absT * 0.03f
+                                                scaleX = s
+                                                scaleY = s
+                                                shadowElevation = if (absT > 0.01f) 18f else 0f
+                                                // 折页时略微压暗，模拟纸张背光
+                                                alpha = (1f - absT * 0.08f).coerceIn(0.88f, 1f)
+                                            }
+                                            .background(bg)
+                                        isCover -> Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                val t = pageOffset
+                                                if (t < 0) {
+                                                    // 当前页向左滑出时覆盖在下层之上
+                                                    translationX = size.width * t
+                                                    shadowElevation = 10f
+                                                } else {
+                                                    translationX = 0f
+                                                    shadowElevation = 0f
                                                 }
                                             }
                                             .background(bg)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(horizontal = 18.dp, vertical = 24.dp)
-                                    ) {
+                                        else -> Modifier.fillMaxSize().background(bg)
+                                    }
+                                    Box(pageMod) {
+                                        Column(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(horizontal = 18.dp, vertical = 24.dp)
+                                        ) {
                                         if (p == 0) {
                                             Text(current?.name ?: title, fontSize = (fontSize + 2).sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = ((fontSize + 2) * 1.35f).sp)
                                             Spacer(Modifier.height(16.dp))
                                         }
                                         Text(pages.getOrNull(p).orEmpty(), fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
                                         Spacer(Modifier.height(40.dp))
+                                    }
                                     }
                                 }
                                 // 点击区域：左/中/右（对齐参考的翻页交互）
