@@ -402,7 +402,14 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                     val cacheId = ch?.id?.takeIf { it > 0 } ?: chapterIndex
                                     if (chapterText.isNotBlank()) {
                                         ReadingStore.writeCache(context, "novel", artId, cacheId, chapterText)
-                                        android.widget.Toast.makeText(context, "本章已缓存", android.widget.Toast.LENGTH_SHORT).show()
+                                        com.example.myandroidapp.data.download.DownloadManager.enqueueNovelChapter(
+                                            context = context,
+                                            novelTitle = title,
+                                            chapterName = ch?.name?.ifBlank { "章节${chapterIndex + 1}" } ?: "章节${chapterIndex + 1}",
+                                            content = chapterText,
+                                            index = chapterIndex
+                                        )
+                                        android.widget.Toast.makeText(context, "本章已下载", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }) {
                                     AppIcon("download_rounded", contentDescription = "下载", tint = barFg, size = 22.sp)

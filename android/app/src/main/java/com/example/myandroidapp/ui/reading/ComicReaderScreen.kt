@@ -257,6 +257,18 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                                     Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = Color.White)
                                     IconButton(onClick = { scope.launch { runCatching { interactionRepo.toggleFavorite(mangaId, title, "", mid = 12, currentlyFav = isFav) }.onSuccess { isFav = it } } }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) }
                                     IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录", tint = Color.White) }
+                                    IconButton(onClick = {
+                                        if (images.isNotEmpty()) {
+                                            com.example.myandroidapp.data.download.DownloadManager.enqueueComicChapter(
+                                                context = context,
+                                                comicTitle = title,
+                                                chapterName = current?.name?.ifBlank { "章节${chapterIndex + 1}" } ?: "章节${chapterIndex + 1}",
+                                                images = images,
+                                                index = chapterIndex
+                                            )
+                                            android.widget.Toast.makeText(context, "已加入下载：${images.size}张图片", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }) { AppIcon("download_rounded", contentDescription = "下载", tint = Color.White) }
                                     IconButton(onClick = { val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《$title》") }; context.startActivity(Intent.createChooser(shareIntent, "分享")) }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
                                     IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "设置", tint = Color.White) }
                                 }
