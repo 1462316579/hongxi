@@ -446,12 +446,18 @@ fun VideoDetailScreen(
 
                         if (isLocked) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                                Text(
-                                    "解锁",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(end = 16.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).clickable { isLocked = false }.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .padding(end = 16.dp)
+                                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                                        .clickable { isLocked = false }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AppIcon("lock_rounded", contentDescription = null, tint = Color.White, size = 18.sp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("解锁", color = Color.White, fontSize = 13.sp)
+                                }
                             }
                         } else {
                             if (!showPlayerControls && playError == null && !buffering) {
