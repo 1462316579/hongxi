@@ -1,145 +1,15 @@
 package com.example.myandroidapp.ui.icon
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.Login
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.WorkspacePremium
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ConfirmationNumber
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PeopleAlt
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Theaters
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-private fun iconFor(name: String): ImageVector = when (name) {
-    "arrow_back_rounded", "arrow_back", "back" -> Icons.AutoMirrored.Rounded.ArrowBack
-    "chevron_right_rounded", "chevron_right" -> Icons.Rounded.ChevronRight
-    "keyboard_arrow_down_rounded", "expand_more" -> Icons.Rounded.KeyboardArrowDown
-    "close", "close_rounded" -> Icons.Rounded.Close
-    "search_rounded", "search" -> Icons.Rounded.Search
-    "refresh_rounded", "refresh" -> Icons.Rounded.Refresh
-    "add_rounded", "add" -> Icons.Rounded.Add
-    "check_rounded", "check" -> Icons.Rounded.Check
-    "edit_rounded", "edit" -> Icons.Rounded.Edit
-    "delete_outline", "delete_rounded", "delete" -> Icons.Outlined.Delete
-    "share_rounded", "share" -> Icons.Rounded.Share
-    "download_rounded", "download" -> Icons.Rounded.Download
-    "settings_rounded", "settings" -> Icons.Rounded.Settings
-    "notifications_rounded", "notifications" -> Icons.Rounded.Notifications
-    "person_outline_rounded", "person_rounded", "person" -> Icons.Rounded.Person
-    "people_alt_rounded", "group_rounded", "group" -> Icons.Rounded.PeopleAlt
-    "favorite_border", "favorite_border_rounded" -> Icons.Outlined.FavoriteBorder
-    "favorite_rounded", "favorite" -> Icons.Rounded.Favorite
-    "star_outline", "star_border_rounded" -> Icons.Outlined.StarOutline
-    "star_rounded", "star" -> Icons.Rounded.Star
-    "bookmark_border_rounded" -> Icons.Outlined.BookmarkBorder
-    "bookmark_rounded" -> Icons.Rounded.Bookmark
-    "play_arrow_rounded", "play" -> Icons.Rounded.PlayArrow
-    "pause_rounded", "pause" -> Icons.Rounded.Pause
-    "skip_next_rounded", "skip_next" -> Icons.Rounded.SkipNext
-    "skip_previous_rounded", "skip_previous" -> Icons.Rounded.SkipPrevious
-    "play_circle_outline", "play_circle" -> Icons.Rounded.PlayCircleOutline
-    "fullscreen_rounded", "fullscreen" -> Icons.Rounded.Fullscreen
-    "fullscreen_exit_rounded", "fullscreen_exit" -> Icons.Rounded.FullscreenExit
-    "lock_rounded", "lock" -> Icons.Rounded.Lock
-    "lock_outline_rounded" -> Icons.Outlined.Lock
-    "visibility_outlined", "visibility" -> Icons.Outlined.Visibility
-    "visibility_off", "visibility_off_outlined" -> Icons.Outlined.VisibilityOff
-    "swap_horiz_rounded", "swap_horiz" -> Icons.Rounded.SwapHoriz
-    "tv_rounded", "tv" -> Icons.Rounded.Tv
-    "live_tv_rounded", "live_tv" -> Icons.Rounded.LiveTv
-    "theaters_rounded", "movie_rounded" -> Icons.Rounded.Theaters
-    "menu_book_rounded", "book" -> Icons.AutoMirrored.Rounded.MenuBook
-    "photo_library_outlined", "photo_library" -> Icons.Outlined.PhotoLibrary
-    "photo_camera_outlined", "camera" -> Icons.Outlined.PhotoCamera
-    "chat_bubble_outline_rounded", "chat" -> Icons.AutoMirrored.Rounded.Chat
-    "playlist_play_rounded" -> Icons.AutoMirrored.Rounded.PlaylistPlay
-    "calendar_month" -> Icons.Rounded.CalendarMonth
-    "schedule_rounded", "schedule" -> Icons.Outlined.Schedule
-    "history_rounded", "history" -> Icons.Rounded.History
-    "brightness_6_rounded" -> Icons.Rounded.Brightness6
-    "info_outline_rounded", "info" -> Icons.Outlined.Info
-    "confirmation_number" -> Icons.Rounded.ConfirmationNumber
-    "workspace_premium_rounded" -> Icons.Rounded.WorkspacePremium
-    "workspace_premium_outlined" -> Icons.Outlined.WorkspacePremium
-    "more_vert_rounded", "more_vert" -> Icons.Rounded.MoreVert
-    "tune_rounded" -> Icons.Outlined.Tune
-    "verified_rounded", "verified" -> Icons.Rounded.Verified
-    "stars_rounded" -> Icons.Rounded.Star
-    "send_rounded" -> Icons.AutoMirrored.Rounded.Send
-    "logout_rounded" -> Icons.AutoMirrored.Rounded.Logout
-    "login_rounded" -> Icons.AutoMirrored.Rounded.Login
-    else -> Icons.Rounded.Info
-}
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.*
 
 @Composable
 fun AppIcon(
@@ -147,12 +17,173 @@ fun AppIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
-    size: TextUnit = 24.sp,
+    size: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
 ) {
-    Icon(
-        imageVector = iconFor(name),
-        contentDescription = contentDescription,
-        modifier = modifier.size(size.value.dp),
-        tint = tint
-    )
+    val icon = appIconVector(name)
+    if (size != androidx.compose.ui.unit.TextUnit.Unspecified) {
+        Icon(icon, contentDescription = contentDescription, modifier = modifier.then(Modifier.size(size.value.dp)), tint = tint)
+    } else {
+        Icon(icon, contentDescription = contentDescription, modifier = modifier, tint = tint)
+    }
+}
+
+fun appIconVector(name: String): ImageVector {
+    return when (name) {
+        // === maccms10-app (Lucide) mapping ===
+        "tv_rounded", "live_tv_rounded" -> Lucide.Tv
+        "radio_rounded" -> Lucide.Radio
+        "auto_stories_rounded", "menu_book_rounded", "book_rounded", "import_contacts_rounded" -> Lucide.BookOpen
+        "collections_bookmark_rounded", "chrome_reader_mode_rounded" -> Lucide.Book
+        "group_rounded", "groups_rounded", "people_rounded" -> Lucide.UsersRound
+        "person_rounded", "person_outline_rounded" -> Lucide.User
+        "notifications_rounded", "notifications_none_rounded" -> Lucide.Bell
+        "qr_code_scanner_rounded", "center_focus_strong_rounded", "qr_code_rounded" -> Lucide.ScanLine
+        "dark_mode_rounded", "light_mode_rounded", "brightness_6_rounded" -> Lucide.Sun
+        "movie_rounded", "smart_display_rounded", "slideshow_rounded" -> Lucide.Clapperboard
+        "favorite_rounded" -> Lucide.Heart
+        "favorite_border" -> Lucide.Heart
+        "bookmark_rounded" -> Lucide.Bookmark
+        "star_rounded" -> Lucide.Star
+        "bookmark_border_rounded", "star_outline" -> Lucide.Star
+        "card_giftcard_rounded" -> Lucide.Gift
+        "download_rounded", "file_download_outlined" -> Lucide.Download
+        "settings_rounded" -> Lucide.Settings
+        "history_rounded" -> Lucide.History
+        "search_rounded" -> Lucide.Search
+        "lock_rounded", "lock_outline_rounded" -> Lucide.Lock
+        "lock_open_rounded" -> Lucide.LockOpen
+        "cast_rounded" -> Lucide.Cast
+        "more_horiz_rounded", "more_vert_rounded" -> Lucide.Ellipsis
+        "play_arrow_rounded", "play_circle_filled_rounded" -> Lucide.Play
+        "pause_rounded" -> Lucide.Pause
+        "fullscreen_rounded" -> Lucide.Maximize
+        "fullscreen_exit_rounded" -> Lucide.Minimize
+        "chevron_right_rounded" -> Lucide.ChevronRight
+        "chevron_left_rounded" -> Lucide.ChevronLeft
+        "arrow_back_rounded", "arrow_back_ios_new_rounded" -> Lucide.ChevronLeft
+        "skip_next_rounded" -> Lucide.SkipForward
+        "skip_previous_rounded" -> Lucide.SkipBack
+        "refresh_rounded" -> Lucide.RotateCw
+        "subtitles_off_rounded" -> Lucide.MessageSquareOff
+        "subtitles_rounded" -> Lucide.MessageSquareMore
+        "tune_rounded" -> Lucide.SlidersHorizontal
+        "local_offer_rounded", "sell_rounded" -> Lucide.Tag
+        "thumb_up_alt_outlined", "thumb_up_rounded" -> Lucide.ThumbsUp
+        "share_rounded" -> Lucide.Share2
+        "send_rounded" -> Lucide.Send
+        "close_rounded" -> Lucide.X
+        "arrow_upward_rounded" -> Lucide.ArrowUp
+        "arrow_downward_rounded" -> Lucide.ArrowDown
+        "swap_vert_rounded", "filter_list_rounded", "sort_rounded" -> Lucide.ArrowUpDown
+        "playlist_play_rounded", "queue_music_rounded" -> Lucide.ListVideo
+        "error_outline_rounded" -> Lucide.CircleAlert
+        "account_circle_rounded" -> Lucide.CircleUserRound
+        "wb_sunny_rounded" -> Lucide.SunMedium
+        "volume_up_rounded" -> Lucide.Volume2
+        "fast_forward_rounded" -> Lucide.FastForward
+        "fast_rewind_rounded" -> Lucide.Rewind
+        "battery_charging_full_rounded" -> Lucide.BatteryCharging
+        "battery_full_rounded" -> Lucide.BatteryFull
+        "battery_0_bar_rounded" -> Lucide.Battery
+        "battery_2_bar_rounded", "battery_4_bar_rounded" -> Lucide.BatteryMedium
+
+        // common app icons mapped to lucide
+        "home_rounded" -> Lucide.House
+        "add_rounded" -> Lucide.Plus
+        "check_rounded" -> Lucide.Check
+        "delete_outline_rounded", "delete_rounded" -> Lucide.Trash2
+        "edit_rounded" -> Lucide.Pencil
+        "info_outline_rounded" -> Lucide.Info
+        "calendar_today_rounded", "calendar_month_rounded" -> Lucide.Calendar
+        "photo_camera_outlined", "camera_alt_rounded" -> Lucide.Camera
+        "image_rounded", "photo_rounded" -> Lucide.Image
+        "visibility_rounded" -> Lucide.Eye
+        "visibility_off_rounded" -> Lucide.EyeOff
+        "logout_rounded" -> Lucide.LogOut
+        "content_copy_rounded" -> Lucide.Copy
+        "chat_bubble_outline_rounded", "chat_rounded" -> Lucide.MessageCircle
+        "forum_rounded" -> Lucide.MessagesSquare
+        "workspace_premium_outlined", "workspace_premium_rounded" -> Lucide.Crown
+        "security_rounded", "shield_rounded" -> Lucide.Shield
+        "phone_android_rounded", "smartphone_rounded" -> Lucide.Smartphone
+        "grid_view_rounded" -> Lucide.LayoutGrid
+        "view_list_rounded", "list_rounded" -> Lucide.List
+        "category_rounded" -> Lucide.LayoutGrid
+        "videocam_rounded", "video_library_rounded" -> Lucide.Video
+        "reply_rounded" -> Lucide.Reply
+        "swap_horiz_rounded" -> Lucide.ArrowLeftRight
+        "bolt_rounded" -> Lucide.Zap
+        "south_rounded" -> Lucide.ArrowDown
+        "north_rounded" -> Lucide.ArrowUp
+        "remove_rounded" -> Lucide.Minus
+        "expand_more_rounded" -> Lucide.ChevronDown
+        "expand_less_rounded" -> Lucide.ChevronUp
+        "flash_on_rounded" -> Lucide.Zap
+        "flash_off_rounded" -> Lucide.ZapOff
+        "open_in_new_rounded" -> Lucide.ExternalLink
+        "link_rounded" -> Lucide.Link
+        "schedule_rounded" -> Lucide.Clock
+        "mail_outline_rounded", "email_rounded" -> Lucide.Mail
+        "location_on_rounded" -> Lucide.MapPin
+        "language_rounded" -> Lucide.Globe
+        "help_outline_rounded" -> Lucide.CircleHelp
+        "warning_amber_rounded" -> Lucide.TriangleAlert
+        "check_circle_rounded" -> Lucide.CircleCheck
+        "cancel_rounded" -> Lucide.CircleX
+        "do_not_disturb_on_rounded" -> Lucide.CircleMinus
+        "cloud_download_rounded" -> Lucide.CloudDownload
+        "cloud_upload_rounded" -> Lucide.CloudUpload
+        "folder_rounded" -> Lucide.Folder
+        "description_rounded" -> Lucide.FileText
+        "picture_in_picture_alt_rounded" -> Lucide.PictureInPicture2
+        "crop_landscape_rounded" -> Lucide.RectangleHorizontal
+        "crop_portrait_rounded" -> Lucide.RectangleVertical
+        "mic_rounded" -> Lucide.Mic
+        "mic_off_rounded" -> Lucide.MicOff
+        "volume_off_rounded" -> Lucide.VolumeX
+        "volume_down_rounded" -> Lucide.Volume1
+        "repeat_rounded" -> Lucide.Repeat
+        "shuffle_rounded" -> Lucide.Shuffle
+        "hd_rounded" -> Lucide.MonitorPlay
+        "speed_rounded" -> Lucide.Gauge
+        "subdirectory_arrow_right_rounded" -> Lucide.CornerDownRight
+        "push_pin_rounded" -> Lucide.Pin
+        "verified_rounded" -> Lucide.BadgeCheck
+        "new_releases_rounded" -> Lucide.BadgeAlert
+        "local_fire_department_rounded" -> Lucide.Flame
+        "emoji_events_rounded" -> Lucide.Trophy
+        "monetization_on_rounded" -> Lucide.Coins
+        "receipt_long_rounded" -> Lucide.ReceiptText
+        "account_balance_wallet_rounded" -> Lucide.Wallet
+        "shopping_cart_rounded" -> Lucide.ShoppingCart
+        "store_rounded" -> Lucide.Store
+        "build_rounded" -> Lucide.Wrench
+        "bug_report_rounded" -> Lucide.Bug
+        "update_rounded" -> Lucide.RefreshCcw
+        "system_update_rounded" -> Lucide.Download
+        "palette_rounded" -> Lucide.Palette
+        "translate_rounded" -> Lucide.Languages
+        "wifi_rounded" -> Lucide.Wifi
+        "bluetooth_rounded" -> Lucide.Bluetooth
+        "qrcode_rounded" -> Lucide.QrCode
+        "keyboard_arrow_down_rounded" -> Lucide.ChevronDown
+        "keyboard_arrow_up_rounded" -> Lucide.ChevronUp
+        "more_time_rounded" -> Lucide.ClockPlus
+        "timer_rounded" -> Lucide.Timer
+        "done_all_rounded" -> Lucide.CheckCheck
+        "block_rounded" -> Lucide.Ban
+        "flag_rounded" -> Lucide.Flag
+        "star_half_rounded" -> Lucide.StarHalf
+        "star_border_rounded" -> Lucide.Star
+        "comment_rounded" -> Lucide.MessageSquare
+        "alternate_email_rounded" -> Lucide.AtSign
+        "dashboard_rounded" -> Lucide.LayoutDashboard
+        "manage_accounts_rounded" -> Lucide.UserCog
+        "person_add_rounded" -> Lucide.UserPlus
+        "people_outline_rounded" -> Lucide.Users
+        "notifications_active_rounded" -> Lucide.BellRing
+        "notifications_off_rounded" -> Lucide.BellOff
+
+        else -> Lucide.Circle
+    }
 }
