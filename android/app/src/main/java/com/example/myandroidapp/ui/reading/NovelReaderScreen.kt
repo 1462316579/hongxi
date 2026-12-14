@@ -188,6 +188,10 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                             Column(Modifier.fillMaxSize()) {
                                 HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { p ->
                                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp)) {
+                                        if (p == 0) {
+                                            Text(current?.name ?: title, fontSize = (fontSize + 4).sp, fontWeight = FontWeight.Bold, color = fg)
+                                            Spacer(Modifier.height(16.dp))
+                                        }
                                         Text(pages[p], fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
                                     }
                                 }
@@ -195,6 +199,8 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                             }
                         } else {
                             Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 18.dp, vertical = 24.dp)) {
+                                Text(current?.name ?: title, fontSize = (fontSize + 4).sp, fontWeight = FontWeight.Bold, color = fg)
+                                Spacer(Modifier.height(16.dp))
                                 Text(chapterText, fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
                                 Spacer(Modifier.height(56.dp))
                             }
@@ -208,6 +214,7 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                     IconButton(onClick = {
                                         scope.launch { runCatching { interactionRepo.toggleFavorite(artId, 2) }.onSuccess { isFav = it } }
                                     }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else MaterialTheme.colorScheme.onSurface) }
+                                    IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录") }
                                     IconButton(onClick = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《$title》") }
                                         context.startActivity(Intent.createChooser(shareIntent, "分享"))
@@ -272,9 +279,19 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                 Text("亮度：${(brightness * 100).toInt()}%")
                 Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0.3f..1f)
                 Text("背景")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     NovelBgMode.entries.forEach { m ->
-                        FilterChip(selected = bgMode == m, onClick = { bgMode = m }, label = { Text(m.label) })
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { bgMode = m }) {
+                            Box(
+                                Modifier.size(34.dp).background(m.bg, RoundedCornerShape(17.dp))
+                                    .then(if (bgMode == m) Modifier.background(m.bg, RoundedCornerShape(17.dp)) else Modifier)
+                            ) {
+                                Box(Modifier.fillMaxSize().padding(2.dp).background(m.bg, RoundedCornerShape(16.dp)))
+                                if (bgMode == m) Box(Modifier.align(Alignment.Center).size(10.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(m.label, fontSize = 12.sp, color = if (bgMode == m) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Text("翻页模式")
@@ -282,6 +299,15 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                     FilterChip(selected = pageMode == "scroll", onClick = { pageMode = "scroll" }, label = { Text("滚动") })
                     FilterChip(selected = pageMode == "page", onClick = { pageMode = "page" }, label = { Text("翻页") })
                 }
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(onClick = {
+                    val ch = chapters.getOrNull(chapterIndex)
+                    val cacheId = ch?.id?.takeIf { it > 0 } ?: chapterIndex
+                    if (chapterText.isNotBlank()) {
+                        ReadingStore.writeCache(context, "novel", artId, cacheId, chapterText)
+                        android.widget.Toast.makeText(context, "本章已缓存", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("缓存本章（下载）") }
                 Spacer(Modifier.height(20.dp))
             }
         }
