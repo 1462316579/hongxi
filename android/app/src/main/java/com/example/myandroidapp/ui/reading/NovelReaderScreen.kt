@@ -137,59 +137,76 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
         if (chapterText.isBlank()) emptyList() else splitNovelPages(chapterText, charsPerPage = max(300, (1200 - (fontSize - 16).toInt() * 30)))
     }
 
-    Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = {
-        TopAppBar(
-            title = { Text(current?.name ?: title, maxLines = 1) },
-            navigationIcon = { IconButton(onClick = { if (reading) { reading = false } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
-            actions = {
-                if (reading) {
-                    IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "阅读设置") }
-                    Text("${chapterIndex + 1}/${chapters.size}", modifier = Modifier.padding(end = 12.dp))
-                }
-            }
-        )
-    }, bottomBar = {
-        if (reading && chapters.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一章") }
-                TextButton(onClick = { reading = false }) { Text("目录") }
-                TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) { Text("下一章") }
-            }
-        }
-    }) { inner ->
+    var showControls by remember { mutableStateOf(true) }
+
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { inner ->
         Box(Modifier.fillMaxSize().padding(inner)) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
                 !reading -> {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { Text("章节列表（共${chapters.size}章）", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)) }
-                        itemsIndexed(chapters) { index, ch ->
-                            val isCurrent = index == chapterIndex
-                            Surface(tonalElevation = if (isCurrent) 3.dp else 1.dp, color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().clickable { openChapter(index) }) {
-                                Text(ch.name.ifBlank { "章节 ${index + 1}" }, modifier = Modifier.padding(14.dp), fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal)
+                    Column(Modifier.fillMaxSize()) {
+                        TopAppBar(
+                            title = { Text(title, maxLines = 1) },
+                            navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }
+                        )
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { Text("章节列表（共${chapters.size}章）", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)) }
+                            itemsIndexed(chapters) { index, ch ->
+                                val isCurrent = index == chapterIndex
+                                Surface(tonalElevation = if (isCurrent) 3.dp else 1.dp, color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().clickable { openChapter(index) }) {
+                                    Text(ch.name.ifBlank { "章节 ${index + 1}" }, modifier = Modifier.padding(14.dp), fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal)
+                                }
                             }
                         }
                     }
                 }
                 loadingChapter -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> {
-                    if (pageMode == "page" && pages.isNotEmpty()) {
-                        val pagerState = rememberPagerState(pageCount = { pages.size })
-                        LaunchedEffect(chapterIndex) { pagerState.scrollToPage(0) }
-                        Column(Modifier.fillMaxSize()) {
-                            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { p ->
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                                    Text(pages[p], fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp)
+                    // 阅读内容（点击切换控制栏）
+                    Box(Modifier.fillMaxSize().clickable { showControls = !showControls }) {
+                        if (pageMode == "page" && pages.isNotEmpty()) {
+                            val pagerState = rememberPagerState(pageCount = { pages.size })
+                            LaunchedEffect(chapterIndex) { pagerState.scrollToPage(0) }
+                            Column(Modifier.fillMaxSize()) {
+                                HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { p ->
+                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp)) {
+                                        Text(pages[p], fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp)
+                                    }
+                                }
+                                Text("${pagerState.currentPage + 1}/${pages.size} 页", modifier = Modifier.align(Alignment.CenterHorizontally).padding(6.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 20.dp)) {
+                                Text(chapterText, fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp)
+                                Spacer(Modifier.height(48.dp))
+                            }
+                        }
+
+                        // 顶部控制栏
+                        if (showControls) {
+                            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
+                                    Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                                    IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "设置") }
                                 }
                             }
-                            Text("${pagerState.currentPage + 1}/${pages.size} 页", modifier = Modifier.align(Alignment.CenterHorizontally).padding(6.dp), style = MaterialTheme.typography.bodySmall)
                         }
-                    } else {
-                        Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(16.dp)) {
-                            Text(chapterText, fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp)
-                            Spacer(Modifier.height(24.dp))
+
+                        // 底部控制栏
+                        if (showControls && chapters.isNotEmpty()) {
+                            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text("${chapterIndex + 1} / ${chapters.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一章") }
+                                        TextButton(onClick = { reading = false; showControls = true }) { Text("目录") }
+                                        TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) { Text("下一章") }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
