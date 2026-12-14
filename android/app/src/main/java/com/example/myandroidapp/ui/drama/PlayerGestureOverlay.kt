@@ -1,7 +1,11 @@
 package com.example.myandroidapp.ui.drama
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ fun PlayerGestureOverlay(
     modifier: Modifier = Modifier,
     boostSpeed: Float = 2.0f,
     onLongPressCenter: () -> Unit,
+    onTap: () -> Unit = {},
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     var isBoosting by remember { mutableStateOf(false) }
@@ -66,82 +71,102 @@ fun PlayerGestureOverlay(
             .fillMaxSize()
             .onSizeChanged { size = it }
             .pointerInput(exoPlayer, isLocked, boostSpeed) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { offset ->
-                        startOffset = offset
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    startOffset = down.position
+                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                    var longPressed = false
+                    var lastPos = down.position
+
+                    // wait for long press or release/move
+                    val longPressHit = withTimeoutOrNull(longPressTimeout) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) return@withTimeoutOrNull false
+                            val moved = (change.position - down.position).getDistance()
+                            if (moved > viewConfiguration.touchSlop) return@withTimeoutOrNull false
+                            lastPos = change.position
+                        }
+                        false
+                    }
+
+                    if (longPressHit == null) {
+                        // long press triggered
+                        longPressed = true
                         val w = size.width.toFloat().coerceAtLeast(1f)
                         val middleStart = w * 0.33f
                         val middleEnd = w * 0.67f
-                        val inMiddle = offset.x in middleStart..middleEnd
+                        val inMiddle = startOffset.x in middleStart..middleEnd
 
                         if (inMiddle && !isLocked && !isBoosting) {
-                            // 中间长按：更多设置
                             showHint = false
                             onLongPressCenter()
-                            return@detectDragGesturesAfterLongPress
-                        }
-
-                        // 侧边长按：倍速（或锁定态下准备解锁）
-                        if (!isLocked) {
-                            normalSpeed = exoPlayer.playbackParameters.speed.takeIf { it > 0f } ?: 1.0f
-                            isBoosting = true
-                            lockedByGesture = false
-                            setSpeed(boostSpeed)
-                            hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速中，上滑锁定"
-                            showHint = true
+                            // consume until up
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.changedToUpIgnoreConsumed()) break
+                            }
                         } else {
-                            // 已锁定：等待上滑解锁
-                            isBoosting = true
-                            lockedByGesture = false
-                            hintText = "上滑解锁倍速"
-                            showHint = true
-                        }
-                    },
-                    onDragEnd = {
-                        if (isBoosting && !isLocked) {
-                            // 未锁定则松手恢复
-                            setSpeed(normalSpeed)
-                            isBoosting = false
-                            showHint = false
-                        } else if (isBoosting && isLocked && !lockedByGesture) {
-                            // 锁定状态下没触发解锁手势，保持锁定
-                            isBoosting = false
-                            hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速播放中（已锁定）"
-                            showHint = true
-                        } else {
-                            isBoosting = false
-                        }
-                    },
-                    onDragCancel = {
-                        if (isBoosting && !isLocked) {
-                            setSpeed(normalSpeed)
-                        }
-                        isBoosting = false
-                        if (!isLocked) showHint = false
-                    },
-                    onDrag = { change, dragAmount ->
-                        val dy = change.position.y - startOffset.y
-                        // 上滑阈值
-                        if (dy < -120f) {
-                            if (!isLocked && isBoosting) {
-                                // 上滑锁定倍速
-                                isLocked = true
-                                lockedByGesture = true
+                            if (!isLocked) {
+                                normalSpeed = exoPlayer.playbackParameters.speed.takeIf { it > 0f } ?: 1.0f
+                                isBoosting = true
+                                lockedByGesture = false
                                 setSpeed(boostSpeed)
-                                hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速播放中（已锁定）"
+                                hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速中，上滑锁定"
                                 showHint = true
-                            } else if (isLocked && isBoosting) {
-                                // 锁定状态下再次上滑解锁
-                                isLocked = false
-                                lockedByGesture = true
-                                setSpeed(normalSpeed)
-                                isBoosting = false
-                                hintText = "已恢复正常速度"
+                            } else {
+                                isBoosting = true
+                                lockedByGesture = false
+                                hintText = "上滑解锁倍速"
                                 showHint = true
                             }
+
+                            // drag loop after long press
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val pos = change.position
+                                val dy = pos.y - startOffset.y
+                                if (dy < -120f) {
+                                    if (!isLocked && isBoosting) {
+                                        isLocked = true
+                                        lockedByGesture = true
+                                        setSpeed(boostSpeed)
+                                        hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速播放中（已锁定）"
+                                        showHint = true
+                                    } else if (isLocked && isBoosting && !lockedByGesture) {
+                                        isLocked = false
+                                        lockedByGesture = true
+                                        setSpeed(normalSpeed)
+                                        isBoosting = false
+                                        hintText = "已恢复正常速度"
+                                        showHint = true
+                                    }
+                                }
+                                if (change.changedToUpIgnoreConsumed()) {
+                                    if (isBoosting && !isLocked) {
+                                        setSpeed(normalSpeed)
+                                        isBoosting = false
+                                        showHint = false
+                                    } else if (isBoosting && isLocked && !lockedByGesture) {
+                                        isBoosting = false
+                                        hintText = "${boostSpeed.toString().removeSuffix(".0")}x 倍速播放中（已锁定）"
+                                        showHint = true
+                                    } else {
+                                        isBoosting = false
+                                    }
+                                    break
+                                }
+                                change.consume()
+                            }
                         }
+                    } else {
+                        // tap (released before long press)
+                        onTap()
                     }
-                )
+                }
             }
     ) {
         if (showHint) {

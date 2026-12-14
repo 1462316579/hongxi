@@ -415,12 +415,13 @@ private fun DramaEpisodePlayerPage(
             update = { it.player = exoPlayer }
         )
 
-        // 手势层：侧边长按倍速/上滑锁定，中间长按更多设置
+        // 手势层：单击播放暂停 / 侧边长按倍速/上滑锁定 / 中间长按更多设置
         PlayerGestureOverlay(
             exoPlayer = exoPlayer,
             modifier = Modifier.fillMaxSize(),
             boostSpeed = 2.0f,
-            onLongPressCenter = { if (isActive) showSettings = true }
+            onLongPressCenter = { if (isActive) showSettings = true },
+            onTap = { if (isActive) { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() } }
         )
 
         if (buffering && error == null) {
