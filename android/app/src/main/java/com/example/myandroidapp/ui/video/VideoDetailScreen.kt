@@ -75,7 +75,6 @@ fun VideoDetailScreen(
     var buffering by remember { mutableStateOf(false) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var isFav by remember { mutableStateOf(false) }
-    var isLiked by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var showSourceSheet by remember { mutableStateOf(false) }
     var showEpisodeSheet by remember { mutableStateOf(false) }
@@ -624,14 +623,6 @@ fun VideoDetailScreen(
                             Spacer(Modifier.height(18.dp))
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 ActionIcon("swap_horiz_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
-                                ActionIcon(
-                                    if (isLiked) "favorite_rounded" else "favorite_border",
-                                    if (isLiked) "已赞" else "点赞",
-                                    onClick = { isLiked = !isLiked },
-                                    iconTint = if (isLiked) Color(0xFFEF4444) else Color(0xFF374151),
-                                    bgColor = if (isLiked) Color(0xFFFEECEC) else Color(0xFFF3F5F8),
-                                    modifier = Modifier.weight(1f)
-                                )
                                 ActionIcon(
                                     if (isFav) "star_rounded" else "star_outline",
                                     if (isFav) "已收藏" else "收藏",
