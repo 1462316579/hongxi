@@ -450,7 +450,9 @@ class PageCurlView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging) return false
-                touch.set(event.x, event.y)
+                // 贴近单页翻页手感：限制纵向卷曲幅度，避免角落撕页感过强
+                val clampedY = (corner.y - (corner.y - event.y).coerceIn(0f, heightPx * 0.35f)).coerceIn(heightPx * 0.45f, heightPx.toFloat())
+                touch.set(event.x, clampedY)
                 // only start visible curl after small movement
                 if (kotlin.math.abs(event.x - downX) > 8f || kotlin.math.abs(event.y - downY) > 8f) {
                     invalidate()
