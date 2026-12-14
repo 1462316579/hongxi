@@ -550,7 +550,6 @@ fun VideoDetailScreen(
 
                         Spacer(Modifier.height(18.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            ActionIcon("tune_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
                             ActionIcon(
                                 if (isFav) "favorite_rounded" else "favorite_border",
                                 if (isFav) "已收藏" else "收藏",
@@ -561,12 +560,12 @@ fun VideoDetailScreen(
                                 bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
                                 modifier = Modifier.weight(1f)
                             )
-                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
-                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
                             ActionIcon("share_rounded", "分享", onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
                                 context.startActivity(Intent.createChooser(shareIntent, "分享"))
                             }, modifier = Modifier.weight(1f))
+                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
+                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
                         }
                     }
                     }
