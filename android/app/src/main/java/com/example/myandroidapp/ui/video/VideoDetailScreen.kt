@@ -505,7 +505,9 @@ fun VideoDetailScreen(
                                         exoPlayer.setPlaybackSpeed(next)
                                     }.padding(horizontal = 6.dp, vertical = 4.dp))
                                     Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 6.dp, vertical = 4.dp))
-                                    Text(if (isFullscreen) "退出全屏" else "全屏", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { isFullscreen = !isFullscreen }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    IconButton(onClick = { isFullscreen = !isFullscreen }, modifier = Modifier.size(32.dp)) {
+                                        AppIcon(if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded", contentDescription = if (isFullscreen) "退出全屏" else "全屏", tint = Color.White, size = 20.sp)
+                                    }
                                 }
                             }
                         }
