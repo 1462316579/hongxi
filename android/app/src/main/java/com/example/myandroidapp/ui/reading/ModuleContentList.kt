@@ -82,11 +82,8 @@ fun ModuleContentList(
     val yearOptions = if (showExtendAreaLangYear) extendsOptions["year"].orEmpty() else emptyList()
     val langOptions = if (showExtendAreaLangYear) extendsOptions["lang"].orEmpty() else emptyList()
 
-    val sortOptions: List<Pair<String, String>> = if (mid == 12) {
-        listOf("最新" to "new", "最热" to "hot", "高分" to "score", "评论最多" to "comments")
-    } else {
-        listOf("最新" to "new", "最热" to "hot", "高分" to "score")
-    }
+    // 小说/漫画不需要排序选项（按 maccms10-app 页面要求）
+    val sortOptions: List<Pair<String, String>> = emptyList()
     val chipList = listOf(0 to "推荐") + categories.map { it.typeId to it.typeName }
 
     fun loadExtends(id: Int) {

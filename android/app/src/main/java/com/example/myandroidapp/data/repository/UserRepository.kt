@@ -102,8 +102,8 @@ class UserRepository {
         return list.mapNotNull { runCatching { gson.fromJson(it, FavoriteItem::class.java) }.getOrNull() }
     }
 
-    suspend fun fetchMessages(): List<JsonObject> {
-        val res = api.getMessages()
+    suspend fun fetchMessages(type: String = "system"): List<JsonObject> {
+        val res = api.getMessages(type = type)
         if (!isOk(res)) return emptyList()
         val list = when {
             res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")

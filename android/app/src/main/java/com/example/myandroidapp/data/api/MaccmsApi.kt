@@ -106,8 +106,9 @@ interface MaccmsApi {
     @POST("v1/user/favorite/delete")
     suspend fun deleteFavorite(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
 
-    @GET("v1/message/list")
+    @GET("v1/user/messages")
     suspend fun getMessages(
+        @Query("type") type: String = "system",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 50,
     ): JsonObject

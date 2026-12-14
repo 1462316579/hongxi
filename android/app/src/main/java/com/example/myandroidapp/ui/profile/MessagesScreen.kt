@@ -21,29 +21,41 @@ fun MessagesScreen(onBack: () -> Unit) {
     var items by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    val tabs = listOf("system" to "系统", "reply" to "回复", "like" to "点赞")
+    var selectedType by remember { mutableStateOf("system") }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(selectedType) {
         if (!SessionManager.isLoggedIn) { loading = false; error = "请先登录后查看消息"; return@LaunchedEffect }
-        runCatching { repo.fetchMessages() }
+        loading = true; error = null
+        runCatching { repo.fetchMessages(type = selectedType) }
             .onSuccess { items = it; loading = false }
             .onFailure { error = it.message; loading = false }
     }
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("消息中心") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
-        when {
-            loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            error != null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text(error ?: "", color = MaterialTheme.colorScheme.error) }
-            items.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("暂无消息") }
-            else -> LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(items.size) { i ->
-                    val obj = items[i]
-                    val title = obj.get("title")?.asString ?: obj.get("msg_title")?.asString ?: "消息"
-                    val content = obj.get("content")?.asString ?: obj.get("msg_content")?.asString ?: ""
-                    Surface(tonalElevation = 1.dp, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(title, fontWeight = FontWeight.SemiBold)
-                            if (content.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text(content, style = MaterialTheme.typography.bodySmall) }
+        Column(Modifier.fillMaxSize().padding(inner)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabs.forEach { (key, label) ->
+                    FilterChip(selected = selectedType == key, onClick = { selectedType = key }, label = { Text(label) })
+                }
+            }
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "", color = MaterialTheme.colorScheme.error) }
+                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无消息") }
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(items.size) { i ->
+                        val obj = items[i]
+                        val title = obj.get("title")?.asString ?: obj.get("msg_title")?.asString ?: obj.get("type_name")?.asString ?: "消息"
+                        val content = obj.get("content")?.asString ?: obj.get("msg_content")?.asString ?: obj.get("msg")?.asString ?: ""
+                        val time = obj.get("add_time")?.asString ?: obj.get("time")?.asString ?: ""
+                        Surface(tonalElevation = 1.dp, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(title, fontWeight = FontWeight.SemiBold)
+                                if (content.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text(content, style = MaterialTheme.typography.bodySmall) }
+                                if (time.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
                         }
                     }
                 }

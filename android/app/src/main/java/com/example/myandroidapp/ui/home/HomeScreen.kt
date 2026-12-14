@@ -112,7 +112,10 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { api.getTypes(mid = 1) }.onSuccess { categories = it.data.orEmpty().filter { c -> c.typeId > 0 } }
+        runCatching { api.getTypes(mid = 1) }.onSuccess { res ->
+            val list = res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+            categories = list.filter { c -> c.typeId > 0 }
+        }
         launch {
             runCatching { api.getModuleConfig() }.onSuccess { obj ->
                 val source = when {
