@@ -62,7 +62,8 @@ fun VideoDetailScreen(
     var buffering by remember { mutableStateOf(false) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var isFav by remember { mutableStateOf(false) }
-    var tab by remember { mutableIntStateOf(0) } // 0详情 1评论 2剧评
+    var tab by remember { mutableIntStateOf(0) }
+    var showSourceSheet by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -211,6 +212,17 @@ fun VideoDetailScreen(
                         if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
 
                         // 顶部返回/分享覆盖（贴近参考页播放器上方操作）
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)
+                                    )
+                                )
+                                .align(Alignment.TopCenter)
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
                             verticalAlignment = Alignment.CenterVertically
@@ -286,7 +298,7 @@ fun VideoDetailScreen(
 
                         Spacer(Modifier.height(18.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            ActionIcon("tune_rounded", "换源", onClick = { tab = 0 }, modifier = Modifier.weight(1f))
+                            ActionIcon("tune_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
                             ActionIcon(
                                 if (isFav) "favorite_rounded" else "favorite_border",
                                 if (isFav) "已收藏" else "收藏",
@@ -553,6 +565,31 @@ fun VideoDetailScreen(
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                 }
+            }
+        }
+    }
+
+    if (showSourceSheet && sources.isNotEmpty()) {
+        ModalBottomSheet(onDismissRequest = { showSourceSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("选择播放源", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                sources.forEachIndexed { idx, s ->
+                    val selected = idx == sourceIndex
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Color(0xFFEAF7F1) else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable {
+                            sourceIndex = idx; episodeIndex = 0; showSourceSheet = false
+                        }
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.displayName, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Color(0xFF2FA36B) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            Text("${s.episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
