@@ -131,11 +131,41 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                 parseNovelText(contentSource).ifBlank { "暂无内容（可能需要后端解析/鉴权）" }
             }.getOrElse { "加载失败：${it.message}" }
             chapterText = text
-            if (!text.startsWith("加载失败") && !text.startsWith("暂无内容")) {
+            val ok = !text.startsWith("加载失败") && !text.startsWith("暂无内容")
+            if (ok) {
                 ReadingStore.writeCache(context, "novel", artId, cacheId, text)
             }
             loadingChapter = false
             scrollState.scrollTo(0)
+            // 预缓存下一章（不阻塞当前阅读）
+            if (ok) {
+                val next = chapters.getOrNull(index + 1)
+                if (next != null) {
+                    val nextId = next.id.takeIf { it > 0 } ?: (index + 1)
+                    val nextCached = ReadingStore.readCache(context, "novel", artId, nextId)
+                    if (nextCached.isNullOrBlank()) {
+                        scope.launch {
+                            runCatching {
+                                val rawN = next.url.trim()
+                                if (rawN.isNotBlank()) {
+                                    val resolvedN = repo.resolveReaderContent(rawN, mid = 2)
+                                    val srcN = if (resolvedN.startsWith("http")) {
+                                        withContext(Dispatchers.IO) {
+                                            val client = okhttp3.OkHttpClient()
+                                            val req = Request.Builder().url(ApiClient.resolveUrl(resolvedN)).header("User-Agent", "Mozilla/5.0").build()
+                                            client.newCall(req).execute().use { resp -> resp.body?.string().orEmpty() }
+                                        }
+                                    } else resolvedN
+                                    val tN = parseNovelText(srcN)
+                                    if (tN.isNotBlank() && !tN.startsWith("暂无内容")) {
+                                        ReadingStore.writeCache(context, "novel", artId, nextId, tN)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
