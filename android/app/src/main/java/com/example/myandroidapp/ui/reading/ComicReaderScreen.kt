@@ -119,12 +119,12 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
             runCatching {
                 val raw = ch.url.trim()
                 if (raw.isBlank()) error("章节地址为空")
-                val resolved = repo.resolveReaderContent(raw, mid = 12)
+                val resolved = repo.resolveReaderContent(raw, mid = 12, from = sources.getOrNull(srcIdx)?.from.orEmpty())
                 if (resolved.isBlank()) error("云端解析失败")
-                val directImgs = resolved.lines().map { it.trim() }.filter { it.startsWith("http") && Regex("""\.(jpg|jpeg|png|webp|gif)""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+                val directImgs = resolved.lines().map { it.trim() }.filter { (it.startsWith("http") || it.startsWith("//") || it.startsWith("/")) && Regex("""\.(jpg|jpeg|png|webp|gif)""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
                 if (directImgs.isNotEmpty()) {
                     directImgs.joinToString("\n")
-                } else if (resolved.startsWith("http")) {
+                } else if (resolved.startsWith("http") || resolved.startsWith("//") || resolved.startsWith("/")) {
                     withContext(Dispatchers.IO) {
                         val client = okhttp3.OkHttpClient()
                         val req = Request.Builder().url(ApiClient.resolveUrl(resolved)).header("User-Agent", "Mozilla/5.0").build()
@@ -147,8 +147,9 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                                 runCatching {
                                     val rawN = next.url.trim()
                                     if (rawN.isNotBlank()) {
-                                        val resolvedN = repo.resolveReaderContent(rawN, mid = 12)
-                                        val bodyN = if (resolvedN.startsWith("http") && !Regex("""\.(jpg|jpeg|png|webp|gif)""", RegexOption.IGNORE_CASE).containsMatchIn(resolvedN)) {
+                                        val resolvedN = repo.resolveReaderContent(rawN, mid = 12, from = sources.getOrNull(srcIdx)?.from.orEmpty())
+                                        val isImgList = resolvedN.lines().all { it.isBlank() || it.trim().startsWith("http") || it.trim().startsWith("//") || it.trim().startsWith("/") } && Regex("""\.(jpg|jpeg|png|webp|gif)""", RegexOption.IGNORE_CASE).containsMatchIn(resolvedN)
+                                        val bodyN = if ((resolvedN.startsWith("http") || resolvedN.startsWith("//") || resolvedN.startsWith("/")) && !isImgList) {
                                             withContext(Dispatchers.IO) {
                                                 val client = okhttp3.OkHttpClient()
                                                 val req = Request.Builder().url(ApiClient.resolveUrl(resolvedN)).header("User-Agent", "Mozilla/5.0").build()

@@ -189,10 +189,10 @@ class ReadingRepository {
         if (url.isBlank()) return ""
         return runCatching {
             val obj = api.parsePlayUrl(url = url, from = from, mid = mid, parseApi = "")
-            val direct = obj.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-            if (direct.startsWith("http")) return@runCatching direct
             val content = obj.get("content")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
             if (content.isNotBlank()) return@runCatching content
+            val direct = obj.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            if (direct.isNotBlank()) return@runCatching direct
             val data = obj.get("data")
             when {
                 data == null || data.isJsonNull -> ""
@@ -200,19 +200,24 @@ class ReadingRepository {
                 data.isJsonArray -> data.asJsonArray.joinToString("\n") {
                     when {
                         it.isJsonPrimitive -> it.asString.trim()
-                        it.isJsonObject -> it.asJsonObject.get("url")?.asString?.trim().orEmpty()
+                        it.isJsonObject -> {
+                            val o = it.asJsonObject
+                            o.get("url")?.takeIf { x -> !x.isJsonNull }?.asString?.trim()
+                                ?: o.get("content")?.takeIf { x -> !x.isJsonNull }?.asString?.trim()
+                                ?: ""
+                        }
                         else -> ""
                     }
                 }.trim()
                 data.isJsonObject -> {
                     val d = data.asJsonObject
-                    d.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim()
-                        ?: d.get("content")?.takeIf { !it.isJsonNull }?.asString?.trim()
+                    d.get("content")?.takeIf { !it.isJsonNull }?.asString?.trim()
+                        ?: d.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim()
                         ?: d.get("text")?.takeIf { !it.isJsonNull }?.asString?.trim()
                         ?: ""
                 }
                 else -> ""
             }
-        }.getOrDefault("")
+        }.getOrDefault("").ifBlank { url }
     }
 }

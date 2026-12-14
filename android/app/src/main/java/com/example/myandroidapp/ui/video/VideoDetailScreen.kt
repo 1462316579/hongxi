@@ -266,7 +266,7 @@ fun VideoDetailScreen(
         exoPlayer.prepare(); exoPlayer.playWhenReady = true
     }
 
-    Scaffold(containerColor = Color.Transparent) { inner ->
+    Scaffold(containerColor = Color.Transparent, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp)) { inner ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {

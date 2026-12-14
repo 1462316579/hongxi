@@ -125,14 +125,15 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
             val text = runCatching {
                 val raw = ch.url.trim()
                 if (raw.isBlank()) return@runCatching "章节地址为空"
-                val resolved = repo.resolveReaderContent(raw, mid = 2)
-                val contentSource = if (resolved.startsWith("http")) {
-                    withContext(Dispatchers.IO) {
+                val resolved = repo.resolveReaderContent(raw, mid = 2, from = sources.getOrNull(srcIdx)?.from.orEmpty())
+                val contentSource = when {
+                    resolved.startsWith("http") || resolved.startsWith("//") || resolved.startsWith("/") -> withContext(Dispatchers.IO) {
                         val client = okhttp3.OkHttpClient()
                         val req = Request.Builder().url(ApiClient.resolveUrl(resolved)).header("User-Agent", "Mozilla/5.0").build()
                         client.newCall(req).execute().use { resp -> resp.body?.string().orEmpty() }
                     }
-                } else resolved
+                    else -> resolved
+                }
                 parseNovelText(contentSource).ifBlank { "暂无内容（可能需要后端解析/鉴权）" }
             }.getOrElse { "加载失败：${it.message}" }
             chapterText = text
@@ -153,14 +154,15 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                             runCatching {
                                 val rawN = next.url.trim()
                                 if (rawN.isNotBlank()) {
-                                    val resolvedN = repo.resolveReaderContent(rawN, mid = 2)
-                                    val srcN = if (resolvedN.startsWith("http")) {
-                                        withContext(Dispatchers.IO) {
+                                    val resolvedN = repo.resolveReaderContent(rawN, mid = 2, from = sources.getOrNull(srcIdx)?.from.orEmpty())
+                                    val srcN = when {
+                                        resolvedN.startsWith("http") || resolvedN.startsWith("//") || resolvedN.startsWith("/") -> withContext(Dispatchers.IO) {
                                             val client = okhttp3.OkHttpClient()
                                             val req = Request.Builder().url(ApiClient.resolveUrl(resolvedN)).header("User-Agent", "Mozilla/5.0").build()
                                             client.newCall(req).execute().use { resp -> resp.body?.string().orEmpty() }
                                         }
-                                    } else resolvedN
+                                        else -> resolvedN
+                                    }
                                     val tN = parseNovelText(srcN)
                                     if (tN.isNotBlank() && !tN.startsWith("暂无内容")) {
                                         ReadingStore.writeCache(context, "novel", artId, nextId, tN)
