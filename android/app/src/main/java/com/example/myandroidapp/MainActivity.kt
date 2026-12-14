@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                     contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp),
                     bottomBar = {
                         if (showBottomBar) {
-                            val dramaMode = currentRoute == "drama"
+                            val dramaMode = currentRoute == "drama" && com.example.myandroidapp.ui.drama.DramaTabState.isFeedMode
                             val barContainer = if (dramaMode) Color.Black else MaterialTheme.colorScheme.surface
                             val selectedColor = if (dramaMode) Color(0xFF2F7DF6) else MaterialTheme.colorScheme.primary
                             val unselectedColor = if (dramaMode) Color(0xFF9A9A9A) else MaterialTheme.colorScheme.onSurfaceVariant

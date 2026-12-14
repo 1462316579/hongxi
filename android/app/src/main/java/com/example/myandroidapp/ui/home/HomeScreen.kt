@@ -447,7 +447,7 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
             containerColor = MaterialTheme.colorScheme.primary
         ) {
-            AppIcon("person_add_alt_1_rounded", contentDescription = "一起看", tint = MaterialTheme.colorScheme.onPrimary)
+            AppIcon("people_alt_rounded", contentDescription = "一起看", tint = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

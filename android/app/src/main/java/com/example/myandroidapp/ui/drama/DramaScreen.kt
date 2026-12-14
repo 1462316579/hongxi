@@ -76,6 +76,7 @@ fun DramaScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val isFeedMode = state.selectedCategoryId == 0 && state.keyword.isBlank()
+    LaunchedEffect(isFeedMode) { DramaTabState.isFeedMode = isFeedMode }
 
     val shouldLoadMore by remember {
         derivedStateOf {
