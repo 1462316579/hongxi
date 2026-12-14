@@ -52,6 +52,8 @@ fun ProfileScreen(
     onTheme: () -> Unit = {},
     onAbout: () -> Unit = {},
     onToggleTheme: () -> Unit = onTheme,
+    onOpenHistoryItem: (LocalHistoryItem) -> Unit = { _ -> onHistory() },
+    onOpenVideo: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val user = SessionManager.user
@@ -272,7 +274,7 @@ fun ProfileScreen(
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(118.dp)) {
                 items(history.take(20), key = { "${it.mid}-${it.vodId}-${it.episodeIndex}" }) { item ->
-                    ProfileHistoryCard(item = item, onClick = onHistory)
+                    ProfileHistoryCard(item = item, onClick = { onOpenHistoryItem(item) })
                 }
             }
         }
@@ -281,7 +283,7 @@ fun ProfileScreen(
         if (continueItems.isNotEmpty()) {
             SectionHeader(title = "继续观看")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(continueItems, key = { it.vodId }) { item -> ContinueCard(item) }
+                items(continueItems, key = { it.vodId }) { item -> ContinueCard(item) { onOpenVideo(item.vodId) } }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -339,8 +341,8 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun ContinueCard(item: VideoItem) {
-    Card(modifier = Modifier.width(140.dp), shape = RoundedCornerShape(10.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+private fun ContinueCard(item: VideoItem, onClick: () -> Unit = {}) {
+    Card(modifier = Modifier.width(140.dp).clickable(onClick = onClick), shape = RoundedCornerShape(10.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column {
             AsyncImage(model = ApiClient.resolveUrl(item.vodPic), contentDescription = item.vodName, modifier = Modifier.fillMaxWidth().height(84.dp), contentScale = ContentScale.Crop)
             Text(item.vodName, modifier = Modifier.padding(8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

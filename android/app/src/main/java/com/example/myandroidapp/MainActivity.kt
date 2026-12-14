@@ -346,6 +346,15 @@ class MainActivity : ComponentActivity() {
                                     val next = if (dark) com.example.myandroidapp.data.settings.ThemeModePref.LIGHT else com.example.myandroidapp.data.settings.ThemeModePref.DARK
                                     ThemeStore.setMode(next)
                                 },
+                                onOpenHistoryItem = { item ->
+                                    when (item.mid) {
+                                        13 -> navController.navigate("drama/detail/${item.vodId}")
+                                        2 -> navController.navigate("novel/read/${item.vodId}?title=${Uri.encode(item.name)}&chapter=${item.episodeIndex}")
+                                        12 -> navController.navigate("comic/read/${item.vodId}?title=${Uri.encode(item.name)}&chapter=${item.episodeIndex}")
+                                        else -> navController.navigate("video/detail/${item.vodId}")
+                                    }
+                                },
+                                onOpenVideo = { id -> navController.navigate("video/detail/$id") },
                             )
                         }
                         composable("login") { LoginScreen(onBack = { navController.popBackStack() }) }
