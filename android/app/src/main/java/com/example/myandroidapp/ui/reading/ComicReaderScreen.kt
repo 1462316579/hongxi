@@ -253,7 +253,7 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                         if (showControls) {
                             Surface(color = Color.Black.copy(alpha = 0.60f), modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                                    IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
                                     Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = Color.White)
                                     IconButton(onClick = { scope.launch { runCatching { interactionRepo.toggleFavorite(mangaId, title, "", mid = 12, currentlyFav = isFav) }.onSuccess { isFav = it } } }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) }
                                     IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录", tint = Color.White) }
