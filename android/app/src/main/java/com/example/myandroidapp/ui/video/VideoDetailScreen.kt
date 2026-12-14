@@ -842,6 +842,36 @@ fun VideoDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("下载当前播放（已解析）") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val ep = episodes.getOrNull(episodeIndex) ?: return@OutlinedButton
+                        val epName = ep.name.ifBlank { "第${episodeIndex + 1}集" }
+                        android.widget.Toast.makeText(context, "正在解析下载地址...", android.widget.Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            val resolved = repo.resolvePlayUrl(
+                                rawUrl = ep.url.trim(),
+                                from = source?.code.orEmpty(),
+                                mid = 1,
+                                needsParse = source?.needsParse == true,
+                                parseApi = source?.parseUrl.orEmpty(),
+                            )
+                            if (resolved.isBlank()) {
+                                android.widget.Toast.makeText(context, "解析失败，无法下载", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                com.example.myandroidapp.data.download.DownloadManager.enqueue(
+                                    context,
+                                    "${detail?.vodName.orEmpty()}-$epName",
+                                    resolved
+                                )
+                                android.widget.Toast.makeText(context, "已加入下载：$epName", android.widget.Toast.LENGTH_SHORT).show()
+                                showDownloadSheet = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("解析并下载所选集") }
                 Spacer(Modifier.height(10.dp))
                 Text("选择集数（切换后返回下载）", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
