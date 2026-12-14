@@ -191,8 +191,14 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
     Scaffold(containerColor = Color.Transparent) { inner ->
         Box(Modifier.fillMaxSize().padding(inner)) {
             when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
+                loading -> Box(Modifier.fillMaxSize()) {
+                    IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp).align(Alignment.TopStart)) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                error != null -> Box(Modifier.fillMaxSize()) {
+                    IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp).align(Alignment.TopStart)) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
+                    Text(error ?: "加载失败", modifier = Modifier.align(Alignment.Center))
+                }
                 !reading -> {
                     Column(Modifier.fillMaxSize()) {
                         TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } })
