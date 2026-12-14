@@ -91,8 +91,8 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
     val selectedKey = keys[selectedTab]
     val items = data[selectedKey].orEmpty()
 
-    Scaffold(containerColor = Color.Transparent) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner)) {
+    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0.dp)) { inner ->
+        Column(Modifier.fillMaxSize().padding(inner).statusBarsPadding().navigationBarsPadding()) {
             // 顶部栏
             Row(
                 modifier = Modifier

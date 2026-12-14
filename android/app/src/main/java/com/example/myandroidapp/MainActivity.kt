@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 Scaffold(
                     containerColor = Color.Transparent,
+                    contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp),
                     bottomBar = {
                         if (showBottomBar) {
                             val dramaMode = currentRoute == "drama"
@@ -193,7 +194,7 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         startDestination = "home",
                         modifier = Modifier
-                            .padding(innerPadding)
+                            .padding(bottom = innerPadding.calculateBottomPadding())
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
