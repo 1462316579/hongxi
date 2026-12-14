@@ -266,7 +266,7 @@ fun DramaFeedCard(
                     isLiked = next
                     showLikeHeart = true
                     likeScope.launch {
-                        runCatching { interactionRepo.toggleLike(item.vodId, item.vodName, item.vodPic, 13, isLiked = !next) }
+                        runCatching { interactionRepo.like(item.vodId, 13) }
                         kotlinx.coroutines.delay(700)
                         showLikeHeart = false
                     }

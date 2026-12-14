@@ -5,9 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,9 +62,6 @@ fun PlayerGestureOverlay(
     var normalSpeed by remember { mutableFloatStateOf(1.0f) }
     var startOffset by remember { mutableStateOf(Offset.Zero) }
     var lockedByGesture by remember { mutableStateOf(false) }
-    var lastTapTime by remember { mutableStateOf(0L) }
-    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
-    var pendingSingleTap by remember { mutableStateOf<Job?>(null) }
 
     fun setSpeed(speed: Float) {
         runCatching { exoPlayer.setPlaybackSpeed(speed) }
@@ -170,23 +164,33 @@ fun PlayerGestureOverlay(
                             }
                         }
                     } else {
-                        // tap / double-tap
-                        val now = System.currentTimeMillis()
-                        val dt = now - lastTapTime
-                        val dist = (lastTapPos - startOffset).getDistance()
-                        if (dt in 0..280 && dist < 120f) {
-                            pendingSingleTap?.cancel()
-                            pendingSingleTap = null
-                            lastTapTime = 0L
-                            onDoubleTap()
-                        } else {
-                            lastTapTime = now
-                            lastTapPos = startOffset
-                            pendingSingleTap?.cancel()
-                            pendingSingleTap = launch {
-                                delay(280)
+                        // tap / double-tap: wait briefly for a second tap (pointer-scope friendly)
+                        val secondDown = withTimeoutOrNull(280L) {
+                            awaitFirstDown(requireUnconsumed = false)
+                        }
+                        if (secondDown != null) {
+                            val secondPos = secondDown.position
+                            val moved = (secondPos - startOffset).getDistance()
+                            val secondReleased = withTimeoutOrNull(350L) {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == secondDown.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) {
+                                        change.consume()
+                                        return@withTimeoutOrNull true
+                                    }
+                                    if (!change.pressed) return@withTimeoutOrNull true
+                                    if ((change.position - secondPos).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull false
+                                }
+                                false
+                            }
+                            if (secondReleased == true && moved < 140f) {
+                                onDoubleTap()
+                            } else {
                                 onTap()
                             }
+                        } else {
+                            onTap()
                         }
                     }
                 }
