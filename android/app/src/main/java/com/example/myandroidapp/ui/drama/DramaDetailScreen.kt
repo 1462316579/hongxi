@@ -485,7 +485,7 @@ private fun DramaEpisodePlayerPage(
             )
             IconButton(onClick = {
                 if (resolvedUrl.isNotBlank()) {
-                    DownloadManager.enqueue(context, "$title-$episodeName", resolvedUrl)
+                    DownloadManager.enqueue(context, "$title-$episodeName", resolvedUrl, vodName = title, vodPic = "", vodId = 0, mid = 13, episodeName = episodeName)
                     android.widget.Toast.makeText(context, "已加入下载任务", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     android.widget.Toast.makeText(context, "暂无可下载地址", android.widget.Toast.LENGTH_SHORT).show()

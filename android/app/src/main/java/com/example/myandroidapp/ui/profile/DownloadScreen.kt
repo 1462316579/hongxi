@@ -1,19 +1,26 @@
 package com.example.myandroidapp.ui.profile
 
-import android.content.Intent
-import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.download.DownloadManager
+import com.example.myandroidapp.data.download.DownloadTask
 import com.example.myandroidapp.ui.icon.AppIcon
 import java.io.File
 
@@ -23,45 +30,108 @@ fun DownloadScreen(onBack: () -> Unit, onPlayLocal: (String, String) -> Unit = {
     val context = LocalContext.current
     LaunchedEffect(Unit) { DownloadManager.restore(context) }
     val tasks = DownloadManager.tasks
+    var editMode by remember { mutableStateOf(false) }
+    var showDownloadingList by remember { mutableStateOf(false) }
+
+    val downloading = tasks.filter { it.status == "下载中" || it.status == "等待中" || it.status == "已暂停" || it.status.startsWith("失败") }
+    val completed = tasks.filter { it.status == "已完成" }
+    val failed = tasks.filter { it.status.startsWith("失败") }
+
+    val completedGroups = completed.groupBy { "${it.mid}_${it.vodId}_${it.vodName}" }
+    val failedGroups = failed.groupBy { "${it.mid}_${it.vodId}_${it.vodName}" }
+
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { TopAppBar(title = { Text("我的下载") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) }
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { Text("下载管理", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
+                actions = {
+                    IconButton(onClick = { editMode = !editMode }) {
+                        AppIcon(if (editMode) "check_rounded" else "edit_rounded", contentDescription = if (editMode) "完成" else "编辑")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
+        }
     ) { inner ->
         if (tasks.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
-                Text("暂无下载任务\n（视频详情/小说/漫画可下载）", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("暂无下载任务", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(tasks, key = { it.id }) { task ->
-                    Surface(tonalElevation = 1.dp, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(task.id) }) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(task.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                IconButton(onClick = { DownloadManager.remove(context, task.id) }) { AppIcon("delete_outline", contentDescription = "删除") }
-                            }
-                            Text("${typeLabel(task.type)} · ${task.status}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(progress = { (task.progress / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(4.dp))
-                            Text(if (task.total > 0 && task.type != "file") "进度：${task.progress}% (${task.done}/${task.total})" else "进度：${task.progress}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { onOpenDetail(task.id) }) { Text("详情") }
-                                if (task.status == "下载中") {
-                                    TextButton(onClick = { DownloadManager.pause(task.id) }) { Text("暂停") }
-                                } else if (task.status == "已暂停" || task.status.startsWith("失败")) {
-                                    TextButton(onClick = { DownloadManager.resume(context, task.id) }) { Text("继续") }
-                                }
-                                val path = task.filePath
-                                if (!path.isNullOrBlank() && task.status == "已完成") {
-                                    if (task.type == "video") {
-                                        TextButton(onClick = { onPlayLocal(path, task.title) }) { Text("播放") }
-                                    }
-                                    TextButton(onClick = { openPath(context, path, task.type) }) { Text("打开") }
-                                }
-                            }
+            LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (downloading.isNotEmpty()) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp).clickable { showDownloadingList = !showDownloadingList },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("正在缓存", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.weight(1f))
+                            AppIcon(if (showDownloadingList) "keyboard_arrow_down_rounded" else "chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                    item {
+                        val t = downloading.first()
+                        DownloadVodRow(
+                            task = t,
+                            subtitle = "${downloading.size} 个内容正在缓存",
+                            extra = if (t.status.startsWith("失败")) t.status else null,
+                            countText = null,
+                            editMode = editMode,
+                            onClick = { showDownloadingList = !showDownloadingList },
+                            onDelete = { downloading.forEach { DownloadManager.remove(context, it.id) } }
+                        )
+                    }
+                    if (showDownloadingList) {
+                        items(downloading, key = { "d-${it.id}" }) { task ->
+                            DownloadTaskRow(task = task, onOpen = { onOpenDetail(task.id) }, onPause = { DownloadManager.pause(task.id) }, onResume = { DownloadManager.resume(context, task.id) }, onDelete = { DownloadManager.remove(context, task.id) })
+                        }
+                    }
+                    item { HorizontalDivider(modifier = Modifier.padding(vertical = 18.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)) }
+                }
+
+                item {
+                    Text("已缓存内容", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+                }
+                if (completedGroups.isEmpty()) {
+                    item { Text("暂无已缓存内容", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                } else {
+                    items(completedGroups.values.toList(), key = { g -> "c-${g.first().mid}-${g.first().vodId}-${g.first().vodName}" }) { group ->
+                        val first = group.first()
+                        DownloadVodRow(
+                            task = first,
+                            subtitle = groupTotalSizeText(group),
+                            extra = null,
+                            countText = "${first.moduleLabel()} · 共${group.size}${if (first.isVideoType()) "集" else "章"}",
+                            editMode = editMode,
+                            onClick = {
+                                if (!editMode) {
+                                    val f = group.firstOrNull()
+                                    if (f != null) onOpenDetail(f.id)
+                                }
+                            },
+                            onDelete = { group.forEach { DownloadManager.remove(context, it.id) } }
+                        )
+                    }
+                }
+
+                if (failedGroups.isNotEmpty()) {
+                    item {
+                        Text("下载失败", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 8.dp))
+                    }
+                    items(failedGroups.values.toList(), key = { g -> "f-${g.first().mid}-${g.first().vodId}-${g.first().vodName}" }) { group ->
+                        val first = group.first()
+                        DownloadVodRow(
+                            task = first,
+                            subtitle = "失败 ${group.size} 个任务",
+                            extra = first.status,
+                            countText = first.moduleLabel(),
+                            editMode = editMode,
+                            onClick = { onOpenDetail(first.id) },
+                            onDelete = { group.forEach { DownloadManager.remove(context, it.id) } }
+                        )
                     }
                 }
             }
@@ -69,31 +139,78 @@ fun DownloadScreen(onBack: () -> Unit, onPlayLocal: (String, String) -> Unit = {
     }
 }
 
-private fun typeLabel(type: String) = when (type) { "novel" -> "小说"; "comic" -> "漫画"; else -> "视频" }
-
-private fun openPath(context: android.content.Context, path: String, type: String) {
-    runCatching {
-        val f = File(path)
-        val uri = if (f.isDirectory) null else FileProvider.getUriForFile(context, context.packageName + ".fileprovider", f)
-        if (uri != null) {
-            val mime = when {
-                type == "novel" -> "text/plain"
-                type == "comic" -> "image/*"
-                path.endsWith(".ts", true) || path.endsWith(".mp4", true) || path.endsWith(".mkv", true) -> "video/*"
-                else -> "*/*"
+@Composable
+private fun DownloadVodRow(
+    task: DownloadTask,
+    subtitle: String,
+    extra: String?,
+    countText: String?,
+    editMode: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(70.dp).height(110.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            val pic = task.vodPic
+            if (pic.isNotBlank()) {
+                AsyncImage(model = ApiClient.resolveUrl(pic), contentDescription = task.vodName, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    AppIcon(if (task.mid == 2) "menu_book_rounded" else if (task.mid == 12) "photo_library_outlined" else "movie_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(task.vodName.ifBlank { task.title }, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!extra.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(extra, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            context.startActivity(intent)
+            Spacer(Modifier.height(18.dp))
+            if (!countText.isNullOrBlank()) {
+                Text(countText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (editMode) {
+            TextButton(onClick = onDelete) { Text("删除", color = MaterialTheme.colorScheme.error) }
         } else {
-            // directory
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.parse(f.absolutePath), "*/*")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+            AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun DownloadTaskRow(task: DownloadTask, onOpen: () -> Unit, onPause: () -> Unit, onResume: () -> Unit, onDelete: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onOpen)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(task.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Text(task.status, fontSize = 12.sp, color = if (task.status.startsWith("失败")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (task.status == "下载中") TextButton(onClick = onPause) { Text("暂停") }
+            else if (task.status == "已暂停" || task.status.startsWith("失败")) TextButton(onClick = onResume) { Text("继续") }
+            TextButton(onClick = onDelete) { Text("删除") }
+        }
+        LinearProgressIndicator(progress = { (task.progress / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+private fun groupTotalSizeText(tasks: List<DownloadTask>): String {
+    var bytes = 0L
+    for (t in tasks) {
+        val p = t.filePath ?: continue
+        val f = File(p)
+        bytes += if (f.isDirectory) (f.walkTopDown().filter { it.isFile }.sumOf { it.length() }) else f.length()
+    }
+    if (bytes <= 0L) return "已缓存 ${tasks.size} 个文件"
+    val mb = bytes / 1024.0 / 1024.0
+    return if (mb >= 1024) String.format("%.2f GB", mb / 1024.0) else String.format("%.1f MB", mb)
 }

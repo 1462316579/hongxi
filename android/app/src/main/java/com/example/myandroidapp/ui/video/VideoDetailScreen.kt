@@ -1055,7 +1055,7 @@ fun VideoDetailScreen(
                                             if (resolved.isBlank()) {
                                                 android.widget.Toast.makeText(context, "解析失败：$epName", android.widget.Toast.LENGTH_SHORT).show()
                                             } else {
-                                                com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved)
+                                                com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved, vodName = detail?.vodName.orEmpty(), vodPic = detail?.vodPic.orEmpty(), vodId = detail?.vodId ?: 0, mid = 1, episodeName = epName)
                                                 android.widget.Toast.makeText(context, "已加入下载：$epName", android.widget.Toast.LENGTH_SHORT).show()
                                             }
                                         }
@@ -1088,7 +1088,7 @@ fun VideoDetailScreen(
                                         parseApi = source?.parseUrl.orEmpty(),
                                     )
                                     if (resolved.isNotBlank()) {
-                                        com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved)
+                                        com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved, vodName = detail?.vodName.orEmpty(), vodPic = detail?.vodPic.orEmpty(), vodId = detail?.vodId ?: 0, mid = 1, episodeName = epName)
                                         ok++
                                     }
                                 }
@@ -1113,7 +1113,7 @@ fun VideoDetailScreen(
                             android.widget.Toast.makeText(context, "当前播放地址未就绪，请先播放", android.widget.Toast.LENGTH_SHORT).show()
                         } else {
                             val currentName = episodes.getOrNull(episodeIndex)?.name?.ifBlank { "第${episodeIndex + 1}集" } ?: "当前集"
-                            com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$currentName", url)
+                            com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$currentName", url, vodName = detail?.vodName.orEmpty(), vodPic = detail?.vodPic.orEmpty(), vodId = detail?.vodId ?: 0, mid = 1, episodeName = currentName)
                             android.widget.Toast.makeText(context, "已加入下载", android.widget.Toast.LENGTH_SHORT).show()
                             showDownloadSheet = false
                         }

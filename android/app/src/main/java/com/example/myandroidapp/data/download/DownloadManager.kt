@@ -16,13 +16,21 @@ data class DownloadTask(
     val title: String,
     val url: String,
     val type: String = "video", // video/novel/comic/file
+    val vodName: String = "",
+    val vodPic: String = "",
+    val vodId: Int = 0,
+    val mid: Int = 1,
+    val episodeName: String = "",
     var progress: Int = 0,
     var status: String = "等待中", // 等待中/下载中/已暂停/已完成/失败
     var filePath: String? = null,
     var localFiles: List<String> = emptyList(), // comic images / multi files
     var total: Int = 0,
     var done: Int = 0,
-)
+) {
+    fun moduleLabel(): String = when (mid) { 13 -> "短剧"; 12 -> "漫画"; 2 -> "小说"; else -> "剧集" }
+    fun isVideoType(): Boolean = mid == 1 || mid == 13 || type == "video"
+}
 
 object DownloadManager {
     val tasks = mutableStateListOf<DownloadTask>()
@@ -55,7 +63,17 @@ object DownloadManager {
         sp.edit().putString(KEY, gson.toJson(tasks.toList())).apply()
     }
 
-    fun enqueue(context: Context, title: String, url: String, type: String = inferType(url)) {
+    fun enqueue(
+        context: Context,
+        title: String,
+        url: String,
+        type: String = inferType(url),
+        vodName: String = title,
+        vodPic: String = "",
+        vodId: Int = 0,
+        mid: Int = 1,
+        episodeName: String = ""
+    ) {
         if (url.isBlank()) return
         restore(context)
         val existing = tasks.find { it.url == url && it.title == title }
@@ -70,6 +88,11 @@ object DownloadManager {
             title = title.ifBlank { "下载文件" },
             url = url.trim(),
             type = type,
+            vodName = vodName.ifBlank { title },
+            vodPic = vodPic,
+            vodId = vodId,
+            mid = mid,
+            episodeName = episodeName,
         )
         tasks.add(0, task)
         persist(context)
@@ -89,6 +112,11 @@ object DownloadManager {
             title = "$novelTitle - $chapterName",
             url = file.absolutePath,
             type = "novel",
+            vodName = novelTitle,
+            vodPic = "",
+            vodId = novelTitle.hashCode(),
+            mid = 2,
+            episodeName = chapterName,
             progress = 100,
             status = "已完成",
             filePath = file.absolutePath,
@@ -108,6 +136,11 @@ object DownloadManager {
             title = "$comicTitle - $chapterName",
             url = images.first(),
             type = "comic",
+            vodName = comicTitle,
+            vodPic = "",
+            vodId = comicTitle.hashCode(),
+            mid = 12,
+            episodeName = chapterName,
             progress = 0,
             status = "等待中",
             total = images.size,
