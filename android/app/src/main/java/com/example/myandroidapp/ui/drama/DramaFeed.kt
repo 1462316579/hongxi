@@ -313,9 +313,10 @@ fun DramaFeedCard(
         // 加载/错误状态
         when {
             loading || (active && isBuffering && error == null && currentEpisode != null) -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White
+                com.example.myandroidapp.ui.components.AssetGifImage(
+                    assetName = "image/loading.gif",
+                    modifier = Modifier.align(Alignment.Center).size(72.dp),
+                    contentDescription = "加载中"
                 )
             }
             error != null && active -> {

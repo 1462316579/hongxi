@@ -375,7 +375,13 @@ fun VideoDetailScreen(
                             }
                     ) {
                         AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
-                        if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+                        if (buffering && playError == null) {
+                            com.example.myandroidapp.ui.components.AssetGifImage(
+                                assetName = "image/loading.gif",
+                                modifier = Modifier.align(Alignment.Center).size(72.dp),
+                                contentDescription = "加载中"
+                            )
+                        }
                         if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
                         if (gestureHint != null) {
                             Box(Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
