@@ -236,29 +236,31 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                             }
                         }
 
+                        val controlBg = if (bgMode == NovelBgMode.Night) Color(0xFF1E1E1E).copy(alpha = 0.96f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                        val controlFg = if (bgMode == NovelBgMode.Night) Color(0xFFE6E6E6) else MaterialTheme.colorScheme.onSurface
                         if (showControls) {
-                            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+                            Surface(color = controlBg, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回") }
-                                    Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                                    IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = controlFg) }
+                                    Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = controlFg)
                                     IconButton(onClick = {
                                         scope.launch { runCatching { interactionRepo.toggleFavorite(artId, 2) }.onSuccess { isFav = it } }
-                                    }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else MaterialTheme.colorScheme.onSurface) }
-                                    IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录") }
+                                    }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else controlFg) }
+                                    IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录", tint = controlFg) }
                                     IconButton(onClick = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《$title》") }
                                         context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                                    }) { AppIcon("share_rounded", contentDescription = "分享") }
-                                    IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "设置") }
+                                    }) { AppIcon("share_rounded", contentDescription = "分享", tint = controlFg) }
+                                    IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "设置", tint = controlFg) }
                                 }
                             }
                         }
 
                         if (showControls && chapters.isNotEmpty()) {
-                            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+                            Surface(color = controlBg, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${chapterIndex + 1}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${chapterIndex + 1}", style = MaterialTheme.typography.bodySmall, color = controlFg.copy(alpha = 0.75f))
                                         Slider(
                                             value = chapterIndex.toFloat(),
                                             onValueChange = { v -> chapterIndex = v.toInt() },
@@ -266,7 +268,7 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                             valueRange = 0f..(chapters.size - 1).coerceAtLeast(0).toFloat(),
                                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                                         )
-                                        Text("${chapters.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${chapters.size}", style = MaterialTheme.typography.bodySmall, color = controlFg.copy(alpha = 0.75f))
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一章") }
