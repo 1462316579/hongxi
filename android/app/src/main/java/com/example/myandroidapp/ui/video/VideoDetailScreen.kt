@@ -1038,33 +1038,113 @@ fun VideoDetailScreen(
                     }
                     2 -> {
                         item {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("全部影评", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Spacer(Modifier.width(6.dp))
-                                Text("${reviews.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (avgScore.isNotBlank()) {
-                                    Spacer(Modifier.weight(1f))
-                                    Text("评分 $avgScore", fontSize = 13.sp, color = Color(0xFFFFA726), fontWeight = FontWeight.Medium)
+                            // 评分概览卡片（对齐 maccms10-app）
+                            val avg = avgScore.toDoubleOrNull() ?: 0.0
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            if (avg > 0) String.format("%.1f", avg) else "0.0",
+                                            fontSize = 34.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFFB300)
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        Row {
+                                            val filled = ((avg / 2.0).coerceIn(0.0, 5.0)).toInt()
+                                            repeat(5) { i ->
+                                                AppIcon("star_rounded", contentDescription = null, tint = if (i < filled) Color(0xFFFFB300) else Color(0xFFDDDDDD), size = 14.sp)
+                                            }
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            if (reviews.isNotEmpty()) "${reviews.size} 条影评" else "暂无评分",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Box(Modifier.width(1.dp).height(72.dp).background(Color(0xFFE5E7EB)))
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for (star in 5 downTo 1) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("$star", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Spacer(Modifier.width(4.dp))
+                                                AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFFFB300), size = 10.sp)
+                                                Spacer(Modifier.width(6.dp))
+                                                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFF0F0F0))) {
+                                                    val frac = if (reviews.isEmpty()) 0f else 0f
+                                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color(0xFFFFB300), RoundedCornerShape(3.dp)))
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                         item {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                Text("评分：${reviewScore.toInt()} 分", fontWeight = FontWeight.Medium)
-                                Slider(value = reviewScore, onValueChange = { reviewScore = it }, valueRange = 1f..10f, steps = 8)
-                                OutlinedTextField(value = reviewInput, onValueChange = { reviewInput = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("写下你的影评...") }, minLines = 2, maxLines = 4)
-                                Spacer(Modifier.height(8.dp))
-                                Button(onClick = {
-                                    val text = reviewInput.trim()
-                                    if (text.isBlank()) return@Button
-                                    scope.launch {
-                                        runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
-                                            .onSuccess { reviewInput = ""; loadReviews() }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("写影评", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("评分", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(8.dp))
+                                        repeat(10) { i ->
+                                            val v = i + 1
+                                            val selected = reviewScore.toInt() >= v
+                                            AppIcon(
+                                                "star_rounded",
+                                                contentDescription = "$v",
+                                                tint = if (selected) Color(0xFFFFB300) else Color(0xFFDDDDDD),
+                                                size = 18.sp,
+                                                modifier = Modifier.clickable { reviewScore = v.toFloat() }.padding(2.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("${reviewScore.toInt()}", fontSize = 13.sp, color = Color(0xFFFFB300), fontWeight = FontWeight.Medium)
                                     }
-                                }) { Text("发布影评") }
+                                    Spacer(Modifier.height(10.dp))
+                                    OutlinedTextField(
+                                        value = reviewInput,
+                                        onValueChange = { reviewInput = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("写下你的影评...") },
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        Button(
+                                            onClick = {
+                                                val text = reviewInput.trim()
+                                                if (text.isBlank()) return@Button
+                                                scope.launch {
+                                                    runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
+                                                        .onSuccess { reviewInput = ""; loadReviews() }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) { Text("发布影评") }
+                                    }
+                                }
                             }
                         }
-                        if (reviewsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        if (reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评，快来写下第一条吧", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                         items(reviews, key = { "r-${it.hashCode()}-${it.get("review_id")?.toString() ?: it.get("comment_id")?.toString() ?: ""}" }) { r ->
                             ReviewRow(r = r, onLike = {
                                 val id = r.get("review_id")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@ReviewRow
@@ -1081,7 +1161,6 @@ fun VideoDetailScreen(
                                 }
                             }
                         }
-                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                 }
                     }
