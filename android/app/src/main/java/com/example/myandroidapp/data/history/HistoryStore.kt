@@ -36,4 +36,13 @@ object HistoryStore {
             gson.fromJson<List<LocalHistoryItem>>(raw, type) ?: emptyList()
         }.getOrElse { emptyList() }
     }
+
+    fun remove(context: Context, vodId: Int, mid: Int) {
+        val list = getAll(context).filterNot { it.vodId == vodId && it.mid == mid }
+        prefs(context).edit().putString(KEY, gson.toJson(list)).apply()
+    }
+
+    fun clear(context: Context) {
+        prefs(context).edit().remove(KEY).apply()
+    }
 }
