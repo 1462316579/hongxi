@@ -126,7 +126,11 @@ class DramaRepository {
         val url = rawUrl.trim().replace("\\/", "/")
         if (url.isBlank()) return ""
 
-        // 后端配置为直连：直接播放
+        val lower = url.lowercase().substringBefore('?').substringBefore('#')
+        val looksLikeMedia = lower.endsWith(".mp4") || lower.endsWith(".m3u8") || lower.endsWith(".flv") ||
+            lower.endsWith(".webm") || lower.endsWith(".mkv") || lower.endsWith(".mov") || lower.endsWith(".avi")
+        if (looksLikeMedia) return url
+
         if (!needsParse) {
             return when {
                 isHttpUrl(url) -> url
@@ -137,31 +141,11 @@ class DramaRepository {
             }
         }
 
-        // 后端配置为解析：走后端云端解析接口（手动请求，兼容字符串/对象/数组等返回）
-        val parsed = runCatching {
-            val base = com.example.myandroidapp.data.api.ApiClient.baseUrl.trimEnd('/')
-            val q = StringBuilder()
-            fun addParam(k: String, v: String) {
-                if (v.isBlank()) return
-                if (q.isNotEmpty()) q.append('&')
-                q.append(java.net.URLEncoder.encode(k, "UTF-8")).append('=').append(java.net.URLEncoder.encode(v, "UTF-8"))
-            }
-            addParam("url", url)
-            addParam("from", from)
-            addParam("mid", mid.toString())
-            addParam("parse_api", parseApi)
-            val full = "$base/v1/parse?$q"
-            val req = okhttp3.Request.Builder().url(full).get().build()
-            com.example.myandroidapp.data.api.ApiClient.httpClient.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty().trim()
-                if (body.isBlank()) return@runCatching ""
-                // 纯字符串URL
-                if (isHttpUrl(body) && !body.startsWith("{") && !body.startsWith("[")) return@runCatching body
-                val el = runCatching { com.google.gson.JsonParser.parseString(body) }.getOrNull() ?: return@runCatching ""
-                extractPlayableUrl(el)
-            }
-        }.getOrDefault("")
-        return parsed
+        return runCatching {
+            val obj = api.parsePlayUrl(url = url, from = from, mid = mid, parseApi = parseApi)
+            val direct = extractPlayableUrl(obj)
+            if (direct.isNotBlank()) direct else ""
+        }.getOrDefault("").ifBlank { if (isHttpUrl(url)) url else "" }
     }
 
     private fun extractPlayableUrl(el: com.google.gson.JsonElement?): String {
