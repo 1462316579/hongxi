@@ -1,186 +1,154 @@
 package com.example.myandroidapp.ui.icon
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowForwardIos
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PeopleAlt
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Theaters
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myandroidapp.R
 
-object AppIcons {
-    val Font = FontFamily(Font(R.font.iconfont))
-
-    private val codepoints: Map<String, Int> = mapOf(
-    "theaters_rounded" to 59012,
-    "tune_rounded" to 59013,
-    "thumb_up_rounded" to 59014,
-    "tv_rounded" to 59015,
-    "verified_outlined" to 59016,
-    "verified_user_outlined" to 59017,
-    "verified_user_rounded" to 59018,
-    "videocam_off_rounded" to 59019,
-    "video_library_outlined" to 59020,
-    "volume_up_rounded" to 59021,
-    "visibility_off" to 59022,
-    "visibility_off_outlined" to 59023,
-    "visibility_outlined" to 59024,
-    "workspace_premium_outlined" to 59025,
-    "workspace_premium_rounded" to 59026,
-    "picture_in_picture_alt" to 58990,
-    "refresh_rounded" to 58991,
-    "remove_rounded" to 58992,
-    "restart_alt_rounded" to 58993,
-    "save_rounded" to 58994,
-    "search_rounded" to 58995,
-    "send_rounded" to 58996,
-    "search_off_rounded" to 58997,
-    "settings_rounded" to 58998,
-    "settings_outlined" to 58999,
-    "share_rounded" to 59000,
-    "skip_next_rounded" to 59001,
-    "star_outline_rounded" to 59002,
-    "subtitles_rounded" to 59003,
-    "star_rounded" to 59004,
-    "subtitles_off_rounded" to 59005,
-    "stars_rounded" to 59006,
-    "sync_rounded" to 59007,
-    "swap_vert_rounded" to 59008,
-    "task_alt_rounded" to 59009,
-    "swap_horiz_rounded" to 59010,
-    "thumb_up_outlined" to 59011,
-    "photo_library_outlined" to 58985,
-    "play_circle_filled" to 58986,
-    "playlist_play_rounded" to 58987,
-    "play_circle_outline_rounded" to 58988,
-    "play_circle_fill_rounded" to 58989,
-    "logout_rounded" to 58969,
-    "pause_circle_filled" to 58970,
-    "menu_rounded" to 58971,
-    "pause_rounded" to 58972,
-    "meeting_room_rounded" to 58973,
-    "person_add_alt_1_rounded" to 58974,
-    "person_outline_rounded" to 58975,
-    "people_alt_rounded" to 58976,
-    "notifications_none_rounded" to 58977,
-    "photo_camera_outlined" to 58978,
-    "menu_book_rounded" to 58979,
-    "picture_in_picture_alt_rounded" to 58980,
-    "notifications_rounded" to 58981,
-    "play_arrow" to 58982,
-    "phone_outlined" to 58983,
-    "play_arrow_rounded" to 58984,
-    "info_outline_rounded" to 58948,
-    "error_outline_rounded" to 58949,
-    "dark_mode_outlined" to 58950,
-    "key_rounded" to 58951,
-    "keyboard_arrow_down_rounded" to 58952,
-    "campaign_rounded" to 58953,
-    "login_rounded" to 58954,
-    "movie_filter_outlined" to 58955,
-    "forum_outlined" to 58956,
-    "cast_connected_rounded" to 58957,
-    "movie_rounded" to 58958,
-    "error_outline" to 58959,
-    "hourglass_top_rounded" to 58960,
-    "movie_outlined" to 58961,
-    "crop_rounded" to 58962,
-    "favorite_rounded" to 58963,
-    "folder_open_rounded" to 58964,
-    "delete_sweep_rounded" to 58965,
-    "no_photography_rounded" to 58966,
-    "movie_filter_rounded" to 58967,
-    "live_tv_rounded" to 58968,
-    "link_rounded" to 58927,
-    "edit_outlined" to 58928,
-    "download_done_rounded" to 58929,
-    "live_tv_outlined" to 58930,
-    "fullscreen_exit" to 58931,
-    "group_rounded" to 58932,
-    "lock_rounded" to 58933,
-    "crop_16_9_rounded" to 58934,
-    "fullscreen_rounded" to 58935,
-    "fast_forward_rounded" to 58936,
-    "filter_list_rounded" to 58937,
-    "delete_outline" to 58938,
-    "history_rounded" to 58939,
-    "favorite_border" to 58940,
-    "fit_screen_rounded" to 58941,
-    "mark_chat_read_outlined" to 58942,
-    "hd_rounded" to 58943,
-    "light_mode_outlined" to 58944,
-    "mail_outline_rounded" to 58945,
-    "fullscreen_exit_rounded" to 58946,
-    "feedback_outlined" to 58947,
-    "chat_bubble_outline_rounded" to 58906,
-    "cleaning_services_rounded" to 58907,
-    "chat_bubble_rounded" to 58908,
-    "chevron_right" to 58909,
-    "alternate_email_rounded" to 58910,
-    "download_outlined" to 58911,
-    "add_rounded" to 58912,
-    "dns_outlined" to 58913,
-    "confirmation_number_outlined" to 58914,
-    "crop_7_5_rounded" to 58915,
-    "cloud_off_rounded" to 58916,
-    "image_not_supported" to 58917,
-    "edit_calendar_rounded" to 58918,
-    "category_outlined" to 58919,
-    "devices_rounded" to 58920,
-    "delete_outline_rounded" to 58921,
-    "edit_note_rounded" to 58922,
-    "download_rounded" to 58923,
-    "lock_outline_rounded" to 58924,
-    "lock_reset_rounded" to 58925,
-    "alt_route_rounded" to 58926,
-    "arrow_forward_ios" to 58884,
-    "auto_stories_rounded" to 58885,
-    "bookmark_remove_outlined" to 58886,
-    "aspect_ratio_rounded" to 58887,
-    "arrow_back_ios_new_rounded" to 58888,
-    "badge_outlined" to 58889,
-    "brightness_6_rounded" to 58890,
-    "cast_rounded" to 58891,
-    "check_rounded" to 58892,
-    "campaign_outlined" to 58893,
-    "apps_rounded" to 58894,
-    "broken_image_outlined" to 58895,
-    "card_giftcard_rounded" to 58896,
-    "broken_image" to 58897,
-    "chevron_right_rounded" to 58898,
-    "close_rounded" to 58899,
-    "calendar_month_rounded" to 58900,
-    "calendar_today_outlined" to 58901,
-    "check_circle_rounded" to 58902,
-    "chat_bubble_outline" to 58903,
-    "arrow_back_rounded" to 58904,
-    "calendar_month" to 58905,
-    "arrow_back" to 58881,
-    "bookmark_rounded" to 58882,
-    "bookmark_border_rounded" to 58883,
-    )
-
-    fun glyph(name: String): String {
-        val cp = codepoints[name] ?: codepoints["info_outline_rounded"] ?: 63
-        return String(Character.toChars(cp))
-    }
+private fun iconFor(name: String): ImageVector = when (name) {
+    "arrow_back_rounded", "arrow_back", "back" -> Icons.AutoMirrored.Rounded.ArrowBack
+    "chevron_right_rounded", "chevron_right" -> Icons.Rounded.ChevronRight
+    "keyboard_arrow_down_rounded", "expand_more" -> Icons.Rounded.KeyboardArrowDown
+    "close", "close_rounded" -> Icons.Rounded.Close
+    "search_rounded", "search" -> Icons.Rounded.Search
+    "refresh_rounded", "refresh" -> Icons.Rounded.Refresh
+    "add_rounded", "add" -> Icons.Rounded.Add
+    "check_rounded", "check" -> Icons.Rounded.Check
+    "edit_rounded", "edit" -> Icons.Rounded.Edit
+    "delete_outline", "delete_rounded", "delete" -> Icons.Outlined.Delete
+    "share_rounded", "share" -> Icons.Rounded.Share
+    "download_rounded", "download" -> Icons.Rounded.Download
+    "settings_rounded", "settings" -> Icons.Rounded.Settings
+    "notifications_rounded", "notifications" -> Icons.Rounded.Notifications
+    "person_outline_rounded", "person_rounded", "person" -> Icons.Rounded.Person
+    "people_alt_rounded", "group_rounded", "group" -> Icons.Rounded.PeopleAlt
+    "favorite_border", "favorite_border_rounded" -> Icons.Outlined.FavoriteBorder
+    "favorite_rounded", "favorite" -> Icons.Rounded.Favorite
+    "star_outline", "star_border_rounded" -> Icons.Outlined.StarOutline
+    "star_rounded", "star" -> Icons.Rounded.Star
+    "bookmark_border_rounded" -> Icons.Outlined.BookmarkBorder
+    "bookmark_rounded" -> Icons.Rounded.Bookmark
+    "play_arrow_rounded", "play" -> Icons.Rounded.PlayArrow
+    "pause_rounded", "pause" -> Icons.Rounded.Pause
+    "play_circle_outline", "play_circle" -> Icons.Rounded.PlayCircleOutline
+    "fullscreen_rounded", "fullscreen" -> Icons.Rounded.Fullscreen
+    "fullscreen_exit_rounded", "fullscreen_exit" -> Icons.Rounded.FullscreenExit
+    "lock_rounded", "lock" -> Icons.Rounded.Lock
+    "lock_outline_rounded" -> Icons.Outlined.Lock
+    "visibility_outlined", "visibility" -> Icons.Outlined.Visibility
+    "visibility_off", "visibility_off_outlined" -> Icons.Outlined.VisibilityOff
+    "swap_horiz_rounded", "swap_horiz" -> Icons.Rounded.SwapHoriz
+    "tv_rounded", "tv" -> Icons.Rounded.Tv
+    "live_tv_rounded", "live_tv" -> Icons.Rounded.LiveTv
+    "theaters_rounded", "movie_rounded" -> Icons.Rounded.Theaters
+    "menu_book_rounded", "book" -> Icons.AutoMirrored.Rounded.MenuBook
+    "photo_library_outlined", "photo_library" -> Icons.Outlined.PhotoLibrary
+    "photo_camera_outlined", "camera" -> Icons.Outlined.PhotoCamera
+    "chat_bubble_outline_rounded", "chat" -> Icons.AutoMirrored.Rounded.Chat
+    "playlist_play_rounded" -> Icons.AutoMirrored.Rounded.PlaylistPlay
+    "calendar_month" -> Icons.Rounded.CalendarMonth
+    "schedule_rounded", "schedule" -> Icons.Outlined.Schedule
+    "history_rounded", "history" -> Icons.Rounded.History
+    "brightness_6_rounded" -> Icons.Rounded.Brightness6
+    "info_outline_rounded", "info" -> Icons.Outlined.Info
+    "confirmation_number" -> Icons.Rounded.ConfirmationNumber
+    "workspace_premium_rounded" -> Icons.Rounded.WorkspacePremium
+    "workspace_premium_outlined" -> Icons.Outlined.WorkspacePremium
+    "more_vert_rounded", "more_vert" -> Icons.Rounded.MoreVert
+    "tune_rounded" -> Icons.Outlined.Tune
+    "verified_rounded", "verified" -> Icons.Rounded.Verified
+    "stars_rounded" -> Icons.Rounded.Star
+    "send_rounded" -> Icons.AutoMirrored.Rounded.Send
+    "logout_rounded" -> Icons.AutoMirrored.Rounded.Logout
+    "login_rounded" -> Icons.AutoMirrored.Rounded.Login
+    else -> Icons.Rounded.Info
 }
 
 @Composable
 fun AppIcon(
     name: String,
-    contentDescription: String? = null,
+    contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
-    size: TextUnit = 20.sp,
+    size: TextUnit = 24.sp,
 ) {
-    Text(
-        text = AppIcons.glyph(name),
-        modifier = modifier,
-        color = tint,
-        fontSize = size,
-        fontFamily = AppIcons.Font,
+    Icon(
+        imageVector = iconFor(name),
+        contentDescription = contentDescription,
+        modifier = modifier.size(size.value.dp),
+        tint = tint
     )
 }
