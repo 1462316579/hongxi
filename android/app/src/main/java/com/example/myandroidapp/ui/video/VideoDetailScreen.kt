@@ -211,17 +211,31 @@ fun VideoDetailScreen(
     LaunchedEffect(vodId) {
         loading = true; error = null
         runCatching { repo.fetchVideoDetail(vodId) }
-            .onSuccess { detail = it; loading = false }
+            .onSuccess {
+                detail = it
+                if (it.vodScore.isNotBlank() && it.vodScore != "0" && it.vodScore != "0.0") avgScore = it.vodScore
+                loading = false
+            }
             .onFailure { error = it.message; loading = false }
         isFav = interactionRepo.isFavorite(vodId, 1)
         loadComments()
         loadReviews()
         runCatching { api.getScoreAverage(vodId = vodId, mid = 1) }.onSuccess { r ->
+            fun JsonObject.str(vararg keys: String): String = keys.firstNotNullOfOrNull { k ->
+                get(k)?.takeIf { !it.isJsonNull }?.let { v -> if (v.isJsonPrimitive) v.asString.trim().takeIf { t -> t.isNotBlank() } else null }
+            }.orEmpty()
             val d = r.get("data")
-            avgScore = when {
-                d != null && d.isJsonObject -> d.asJsonObject.get("score")?.asString ?: d.asJsonObject.get("average")?.asString ?: ""
-                d != null && d.isJsonPrimitive -> d.asString
-                else -> r.get("score")?.asString ?: ""
+            val fromApi = when {
+                d != null && d.isJsonObject -> d.asJsonObject.let { o -> o.str("score", "average", "avg", "vod_score").ifBlank { o.str("data") } }
+                d != null && d.isJsonPrimitive -> d.asString.trim()
+                else -> r.str("score", "average", "avg", "vod_score")
+            }
+            if (fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
+                avgScore = fromApi
+            } else if (avgScore.isBlank()) {
+                // keep detail.vodScore if any
+                val fallback = detail?.vodScore?.trim().orEmpty()
+                if (fallback.isNotBlank() && fallback != "0" && fallback != "0.0") avgScore = fallback
             }
         }
         runCatching { api.getHot(limit = 12) }.onSuccess { res ->
@@ -755,7 +769,7 @@ fun VideoDetailScreen(
                         item {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                                 // 播放源卡片（对齐 maccms10-app：在选集上方）
-                                if (sources.size > 1) {
+                                if (sources.isNotEmpty()) {
                                     Surface(shape = RoundedCornerShape(18.dp), color = Color.White, tonalElevation = 0.dp, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -858,26 +872,52 @@ fun VideoDetailScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text("相关推荐", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         recommendItems.forEach { rec ->
                                             Row(
-                                                modifier = Modifier.fillMaxWidth().clickable { onOpenVideo(rec.vodId) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { onOpenVideo(rec.vodId) },
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Box(modifier = Modifier.width(112.dp).height(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(96.dp)
+                                                        .height(128.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                ) {
                                                     coil.compose.AsyncImage(
                                                         model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(rec.vodPic),
                                                         contentDescription = rec.vodName,
                                                         modifier = Modifier.fillMaxSize(),
                                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                                     )
-                                                }
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(rec.vodName, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                                                     if (rec.vodRemarks.isNotBlank()) {
-                                                        Spacer(Modifier.height(6.dp))
-                                                        Text(rec.vodRemarks, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .padding(4.dp)
+                                                                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                                                        ) {
+                                                            Text(rec.vodRemarks, color = Color.White, fontSize = 9.sp, maxLines = 1)
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(Modifier.width(12.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(rec.vodName, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                                    Spacer(Modifier.height(6.dp))
+                                                    val meta = listOf(rec.vodYear, rec.vodArea, rec.typeName).filter { it.isNotBlank() }.joinToString(" / ")
+                                                    if (meta.isNotBlank()) {
+                                                        Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    val sub = rec.vodBlurb.ifBlank { rec.vodActor }.trim()
+                                                    if (sub.isNotBlank()) {
+                                                        Spacer(Modifier.height(4.dp))
+                                                        Text(sub, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f))
                                                     }
                                                 }
                                             }
