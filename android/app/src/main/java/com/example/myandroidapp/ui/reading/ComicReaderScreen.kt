@@ -57,6 +57,7 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
     var showControls by remember { mutableStateOf(true) }
     var showCatalog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSourceSheet by remember { mutableStateOf(false) }
     var isFav by remember { mutableStateOf(false) }
     val progressKey = ReadingStore.key("comic", mangaId)
 
@@ -283,16 +284,37 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
 
                         if (showControls && chapters.isNotEmpty()) {
                             Surface(color = Color.Black.copy(alpha = 0.60f), modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).navigationBarsPadding()) {
+                                    val chapterProgress = if (chapters.size <= 1) 1f else (chapterIndex.toFloat() / (chapters.size - 1).toFloat()).coerceIn(0f, 1f)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${chapterIndex + 1}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-                                        Slider(value = chapterIndex.toFloat(), onValueChange = { v -> chapterIndex = v.toInt() }, onValueChangeFinished = { openChapter(chapterIndex.coerceIn(0, chapters.size - 1)) }, valueRange = 0f..(chapters.size - 1).coerceAtLeast(0).toFloat(), modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                                        Text("${chapters.size}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                                        TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) {
+                                            Text("上一话", color = Color.White.copy(alpha = if (chapterIndex > 0) 1f else 0.4f), fontSize = 13.sp)
+                                        }
+                                        Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Slider(
+                                                value = chapterProgress,
+                                                onValueChange = { v ->
+                                                    val target = ((chapters.size - 1).coerceAtLeast(0) * v).toInt().coerceIn(0, (chapters.size - 1).coerceAtLeast(0))
+                                                    if (target != chapterIndex) openChapter(target)
+                                                },
+                                                valueRange = 0f..1f,
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = Color.White,
+                                                    activeTrackColor = Color.White.copy(alpha = 0.85f),
+                                                    inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+                                                )
+                                            )
+                                            Text("${(chapterProgress * 100).toInt()}% · 本章进度", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
+                                        }
+                                        TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) {
+                                            Text("下一话", color = Color.White.copy(alpha = if (chapterIndex < chapters.size - 1) 1f else 0.4f), fontSize = 13.sp)
+                                        }
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        TextButton(onClick = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }, enabled = chapterIndex > 0) { Text("上一话", color = Color.White) }
-                                        TextButton(onClick = { showCatalog = true }) { Text("目录", color = Color.White) }
-                                        TextButton(onClick = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }, enabled = chapterIndex < chapters.size - 1) { Text("下一话", color = Color.White) }
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                                        ComicBottomMenuItem("menu_book_rounded", "目录") { showCatalog = true }
+                                        ComicBottomMenuItem("swap_horiz_rounded", "换源") { showSourceSheet = true }
+                                        ComicBottomMenuItem("settings_rounded", "设置") { showSettings = true }
                                     }
                                 }
                             }
@@ -319,6 +341,35 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
         }
     }
 
+    if (showSourceSheet) {
+        ModalBottomSheet(onDismissRequest = { showSourceSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("换源", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(Modifier.height(12.dp))
+                if (sources.isEmpty()) {
+                    Text("暂无可用来源", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    sources.forEachIndexed { i, src ->
+                        val selected = i == sourceIndex
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                val target = chapterIndex.coerceIn(0, (src.chapters.size - 1).coerceAtLeast(0))
+                                showSourceSheet = false
+                                openChapter(target, i)
+                            }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(src.label, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                            Text("共${src.chapters.size}章", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (i < sources.lastIndex) HorizontalDivider()
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
     if (showSettings) {
         ModalBottomSheet(onDismissRequest = { showSettings = false }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -341,5 +392,18 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+}
+
+
+@Composable
+private fun ComicBottomMenuItem(icon: String, label: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 6.dp)
+    ) {
+        com.example.myandroidapp.ui.icon.AppIcon(icon, contentDescription = label, tint = Color.White, size = 24.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Color.White, fontSize = 12.sp)
     }
 }
