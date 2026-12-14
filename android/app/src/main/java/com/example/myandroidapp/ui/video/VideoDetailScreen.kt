@@ -550,7 +550,7 @@ fun VideoDetailScreen(
 
                         Spacer(Modifier.height(18.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            ActionIcon("tune_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
+                            ActionIcon("swap_horiz_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
                             ActionIcon(
                                 if (isFav) "favorite_rounded" else "favorite_border",
                                 if (isFav) "已收藏" else "收藏",

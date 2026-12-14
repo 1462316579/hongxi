@@ -218,7 +218,7 @@ fun DramaDetailScreen(
                             onOpenComments(detail.vodId, 13)
                         }
                         ActionIconBubble(icon = "menu_book_rounded", text = "选集", tint = Color.White) { showEpisodeSheet = true }
-                        ActionIconBubble(icon = "autorenew_rounded", text = "换源", tint = Color.White) { if (sources.size > 1) showSourceSheet = true else android.widget.Toast.makeText(context, "暂无其他播放源", android.widget.Toast.LENGTH_SHORT).show() }
+                        ActionIconBubble(icon = "swap_horiz_rounded", text = "换源", tint = Color.White) { if (sources.size > 1) showSourceSheet = true else android.widget.Toast.makeText(context, "暂无其他播放源", android.widget.Toast.LENGTH_SHORT).show() }
                         ActionIconBubble(icon = "share_rounded", text = "分享", tint = Color.White) {
                             val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail.vodName}》") }
                             context.startActivity(Intent.createChooser(shareIntent, "分享"))
