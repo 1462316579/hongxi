@@ -164,8 +164,13 @@ fun ModuleContentList(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { api.getTypes(mid = mid) }
-            .onSuccess { res -> categories = res.data.orEmpty().filter { c -> c.typeId > 0 } }
+        val cats = runCatching { api.getTypes(mid = mid) }.getOrNull()?.let { res ->
+            res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+        }.orEmpty().filter { c -> c.typeId > 0 }
+        val finalCats = if (cats.isNotEmpty()) cats else runCatching { api.getTypes(mid = 0) }.getOrNull()?.let { res ->
+            res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+        }.orEmpty().filter { c -> c.typeId > 0 }
+        categories = finalCats
         load(true)
     }
 
