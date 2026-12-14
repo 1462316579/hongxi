@@ -274,7 +274,22 @@ fun VideoDetailScreen(
         if (resolved.isBlank()) { playError = "无法解析播放地址"; buffering = false; return@LaunchedEffect }
         resolvedPlayUrl = resolved
         exoPlayer.stop(); exoPlayer.clearMediaItems()
-        exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(resolved)))
+        val mediaItemBuilder = MediaItem.Builder().setUri(Uri.parse(resolved))
+        val lower = resolved.lowercase().substringBefore('?').substringBefore('#')
+        when {
+            lower.contains(".m3u8") || lower.contains("m3u8") || lower.contains(".m3u") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+            lower.contains(".mpd") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_MPD)
+            lower.contains(".mp4") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.VIDEO_MP4)
+            lower.contains(".webm") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.VIDEO_WEBM)
+            lower.contains(".flv") -> mediaItemBuilder.setMimeType("video/x-flv")
+            else -> {
+                // 无扩展名时优先按 HLS 尝试，避免 m3u8 端点无后缀导致容器识别失败
+                if (!lower.endsWith(".mkv") && !lower.endsWith(".avi") && !lower.endsWith(".mov") && !lower.endsWith(".ts")) {
+                    mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                }
+            }
+        }
+        exoPlayer.setMediaItem(mediaItemBuilder.build())
         exoPlayer.prepare(); exoPlayer.playWhenReady = true
     }
 

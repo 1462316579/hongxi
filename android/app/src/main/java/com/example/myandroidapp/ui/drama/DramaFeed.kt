@@ -166,10 +166,24 @@ fun DramaFeedCard(
             isBuffering = false
             return@LaunchedEffect
         }
-        val mediaItem = MediaItem.Builder()
+        val mediaItemBuilder = MediaItem.Builder()
             .setUri(Uri.parse(resolved))
             .setMediaId("${item.vodId}-$sourceIndex-$episodeIndex")
-            .build()
+        val lower = resolved.lowercase().substringBefore('?').substringBefore('#')
+        when {
+            lower.contains(".m3u8") || lower.contains("m3u8") || lower.contains(".m3u") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+            lower.contains(".mpd") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_MPD)
+            lower.contains(".mp4") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.VIDEO_MP4)
+            lower.contains(".webm") -> mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.VIDEO_WEBM)
+            lower.contains(".flv") -> mediaItemBuilder.setMimeType("video/x-flv")
+            else -> {
+                // drama 常见为 HLS；无扩展名时优先按 HLS 尝试，避免容器识别失败
+                if (!lower.endsWith(".mkv") && !lower.endsWith(".avi") && !lower.endsWith(".mov") && !lower.endsWith(".ts")) {
+                    mediaItemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                }
+            }
+        }
+        val mediaItem = mediaItemBuilder.build()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         exoPlayer.setMediaItem(mediaItem)
