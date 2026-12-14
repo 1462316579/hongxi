@@ -293,3 +293,10 @@ fun WatchCreateRoomScreen(
         )
     }
 }
+
+private fun com.google.gson.JsonObject.obj(key: String): com.google.gson.JsonObject =
+    runCatching { if (has(key) && get(key).isJsonObject) getAsJsonObject(key) else com.google.gson.JsonObject() }.getOrDefault(com.google.gson.JsonObject())
+private fun com.google.gson.JsonObject.str(key: String): String =
+    runCatching { if (has(key) && !get(key).isJsonNull) get(key).asString else "" }.getOrDefault("")
+private fun com.google.gson.JsonObject.int(key: String): Int =
+    runCatching { if (has(key) && !get(key).isJsonNull) get(key).asInt else 0 }.getOrDefault(0)

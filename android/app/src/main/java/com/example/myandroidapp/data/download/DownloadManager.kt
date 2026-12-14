@@ -319,9 +319,9 @@ object DownloadManager {
 
         // fMP4 (init.mp4 / .m4s segments) -> save as .mp4
         val isFmp4 = initSegmentUrl != null || segments.any { it.substringBefore('?').lowercase().let { u -> u.endsWith(".m4s") || u.endsWith(".mp4") || u.endsWith(".m4a") } }
-        val targetFile = if (isFmp4 && targetFile.extension.lowercase() == "ts") {
-            File(targetFile.parentFile, targetFile.nameWithoutExtension + ".mp4")
-        } else targetFile
+        val targetFile = if (isFmp4 && finalFile.extension.lowercase() == "ts") {
+            File(finalFile.parentFile, finalFile.nameWithoutExtension + ".mp4")
+        } else finalFile
         val targetPart = File(targetFile.absolutePath + ".part")
         val targetMeta = File(targetFile.absolutePath + ".m3u8meta")
 
@@ -345,122 +345,72 @@ object DownloadManager {
             }
         }
 
-        // Write init segment if present
-        if (startIndex == 0 && initSegmentUrl != null) {
-            FileOutputStream(targetPart, false).use { out ->
+        val segInfos = buildSegmentInfos(lines, base)
+        val totalSegs = segInfos.size.coerceAtLeast(1)
+        // Encrypted streams must be written from start to keep IV/segment order correct.
+        val encrypted = segInfos.any { it.key != null && it.key.method != "NONE" }
+        val resumeFrom = if (encrypted) 0 else runCatching { targetMeta.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0 }.getOrDefault(0).coerceIn(0, segInfos.size)
+        if (resumeFrom == 0 && targetPart.exists()) targetPart.delete()
+
+        FileOutputStream(targetPart, resumeFrom > 0).use { out ->
+            if (resumeFrom == 0 && initSegmentUrl != null) {
                 val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
                 out.write(initBytes)
-            }
-        }
-
-        FileOutputStream(targetPart, startIndex > 0).use { out ->
-            // If resuming, we cannot precisely know offset for IV; we re-download from start for encrypted streams
-            val resumeIndex = if (currentKey != null && currentKey!!.method != "NONE" && startIndex > 0) 0 else startIndex
-            if (resumeIndex == 0 && startIndex > 0) {
                 out.flush()
             }
-            val from = if (resumeIndex == 0 && startIndex > 0) {
-                // encrypted resume unsafe: restart
-                0
-            } else startIndex
-            if (from == 0 && targetPart.exists() && initSegmentUrl == null) {
-                // truncate by reopening not possible here; handled above
-            }
 
-            // Need to rebuild key state per segment by scanning again
-            val segInfos = buildSegmentInfos(lines, base)
-            val actualFrom = if (segInfos.any { it.key != null && it.key.method != "NONE" }) 0 else from
-            if (actualFrom == 0) {
-                // restart file for encrypted or fresh start
-                out.close()
-                FileOutputStream(targetPart, false).use { out2 ->
-                    if (initSegmentUrl != null) {
-                        val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
-                        out2.write(initBytes)
-                    }
-                    var mediaSeq = 0
-                    for (line in lines) { if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) { mediaSeq = line.substringAfter(":").trim().toIntOrNull() ?: 0; break } }
-                    var segIndex = 0
-                    var curKey: HlsKey? = null
-                    var curRange: String? = null
-                    var rangeOffset = 0L
-                    for (line in lines) {
-                        when {
-                            line.startsWith("#EXT-X-KEY:") -> curKey = parseHlsKey(line, base)
-                            line.startsWith("#EXT-X-BYTERANGE:") -> curRange = line.substringAfter(":").trim()
-                            line.startsWith("#") -> {}
-                            else -> {
-                                if (paused[id] == true) throw CancellationException("paused")
-                                val segUrl = resolveUrl(base, line)
-                                val rangeHeader = curRange?.let { toRangeHeader(it, rangeOffset) }
-                                var bytes = fetchBytesWithRetry(segUrl, rangeHeader = rangeHeader)
-                                if (curRange != null) {
-                                    val len = curRange.substringBefore('@').toLongOrNull() ?: bytes.size.toLong()
-                                    rangeOffset += len
-                                }
-                                if (curKey != null && curKey.method != "NONE") {
-                                    val k = keyBytes(curKey) ?: error("下载密钥失败")
-                                    val iv = curKey.iv ?: sequenceIv(mediaSeq + segIndex)
-                                    bytes = when (curKey.method) {
-                                        "AES-128" -> decryptAes128(bytes, k, iv)
-                                        "SAMPLE-AES" -> decryptSampleAes(bytes, k, iv)
-                                        else -> error("不支持的加密方式: ${curKey.method}")
-                                    }
-                                }
-                                out2.write(bytes)
-                                segIndex++
-                                targetMeta.writeText(segIndex.toString())
-                                val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
-                                update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = targetFile.absolutePath, total = segInfos.size, done = segIndex)
-                                curRange = null
-                            }
-                        }
-                    }
-                }
-                targetMeta.delete()
-                if (targetFile.exists()) targetFile.delete()
-                targetPart.renameTo(targetFile)
-                update(id, progress = 100, status = "已完成", filePath = targetFile.absolutePath, total = segInfos.size, done = segInfos.size)
-                return
-            }
-
-            // Non-encrypted resume path
-            var segIndex = 0
-            var curKey: HlsKey? = null
-            var curRange: String? = null
+            var mediaSeq = 0
+            for (line in lines) { if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) { mediaSeq = line.substringAfter(":").trim().toIntOrNull() ?: 0; break } }
             var rangeOffset = 0L
-            for (line in lines) {
-                when {
-                    line.startsWith("#EXT-X-KEY:") -> curKey = parseHlsKey(line, base)
-                    line.startsWith("#EXT-X-BYTERANGE:") -> curRange = line.substringAfter(":").trim()
-                    line.startsWith("#") -> {}
-                    else -> {
-                        val segUrl = resolveUrl(base, line)
-                        if (segIndex < actualFrom) { segIndex++; curRange = null; continue }
-                        if (paused[id] == true) throw CancellationException("paused")
-                        val rangeHeader = curRange?.let { toRangeHeader(it, rangeOffset) }
-                        val bytes = fetchBytesWithRetry(segUrl, rangeHeader = rangeHeader)
-                        if (curRange != null) {
-                            val len = curRange.substringBefore('@').toLongOrNull() ?: bytes.size.toLong()
-                            rangeOffset += len
-                        }
-                        out.write(bytes)
-                        segIndex++
-                        targetMeta.writeText(segIndex.toString())
-                        val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
-                        update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = targetFile.absolutePath, total = segInfos.size, done = segIndex)
-                        curRange = null
+            var prevRange: String? = null
+            for (i in segInfos.indices) {
+                if (paused[id] == true) throw CancellationException("paused")
+                val seg = segInfos[i]
+                // maintain byterange offset when ranges are sequential without explicit offset
+                val rangeHeader = seg.range?.let { toRangeHeader(it, if (it.contains('@')) 0L else rangeOffset) }
+                if (i < resumeFrom) {
+                    // skip but keep offset progression for non-explicit range offsets
+                    if (seg.range != null && !seg.range.contains('@')) {
+                        val len = seg.range.substringBefore('@').toLongOrNull() ?: 0L
+                        rangeOffset += len
+                    }
+                    prevRange = seg.range
+                    continue
+                }
+                var bytes = fetchBytesWithRetry(seg.url, rangeHeader = rangeHeader)
+                if (seg.range != null) {
+                    val len = seg.range.substringBefore('@').toLongOrNull() ?: bytes.size.toLong()
+                    if (!seg.range.contains('@')) rangeOffset += len
+                }
+                val key = seg.key
+                if (key != null && key.method != "NONE") {
+                    val k = keyBytes(key) ?: error("下载密钥失败")
+                    val iv = key.iv ?: sequenceIv((mediaSeq + i).toLong())
+                    bytes = when (key.method.uppercase()) {
+                        "AES-128" -> decryptAes128(bytes, k, iv)
+                        "SAMPLE-AES" -> decryptSampleAes(bytes, k, iv)
+                        else -> error("不支持的加密方式: ${key.method}")
                     }
                 }
+                out.write(bytes)
+                val doneSeg = i + 1
+                runCatching { targetMeta.writeText(doneSeg.toString()) }
+                val p = ((doneSeg * 100) / totalSegs).coerceIn(0, 99)
+                update(id, progress = p, status = "下载中 ${doneSeg}/${totalSegs}", filePath = targetFile.absolutePath, total = totalSegs, done = doneSeg)
+                prevRange = seg.range
             }
+            out.flush()
         }
-        targetMeta.delete()
-        if (targetFile.exists()) targetFile.delete()
-        targetPart.renameTo(targetFile)
-        val total = buildSegmentInfos(lines, base).size
-        update(id, progress = 100, status = "已完成", filePath = targetFile.absolutePath, total = total, done = total)
-    }
 
+        runCatching { targetMeta.delete() }
+        if (targetFile.exists()) targetFile.delete()
+        if (!targetPart.renameTo(targetFile)) {
+            // fallback copy
+            targetPart.inputStream().use { ins -> FileOutputStream(targetFile).use { outs -> ins.copyTo(outs) } }
+            targetPart.delete()
+        }
+        update(id, progress = 100, status = "已完成", filePath = targetFile.absolutePath, total = totalSegs, done = totalSegs)
+    }
     private data class HlsKey(val method: String, val uri: String, val iv: ByteArray?)
     private data class SegInfo(val url: String, val key: HlsKey?, val range: String?)
 

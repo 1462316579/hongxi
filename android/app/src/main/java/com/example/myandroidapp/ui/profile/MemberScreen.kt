@@ -73,7 +73,7 @@ fun MemberScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { load() }
 
     val isVip = asBool(current, "is_vip") || (asInt(current, "end_time") > (System.currentTimeMillis() / 1000L).toInt())
-    val groupName = asStr(current, "group_name", SessionManager.user?.groupLabel?.takeIf { it.isNotBlank() } ?: "普通用户")
+    val groupName = asStr(current, "group_name", SessionManager.user?.groupName?.takeIf { it.isNotBlank() } ?: "普通用户")
     val endTime = asInt(current, "end_time")
     val expireText = if (endTime > 0) {
         val d = Date(endTime * 1000L)

@@ -86,7 +86,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name:
                 error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败", color = MaterialTheme.colorScheme.error) }
                 items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无收藏内容", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(items, key = { _, it -> "${it.mid}-${it.vodId}-${it.id}" }) { _, item ->
+                    itemsIndexed(items, key = { _, fav -> "${fav.mid}-${fav.vodId}-${fav.id}" }) { _, item ->
                         val key = "${it.mid}-${it.vodId}-${it.id}"
                         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.mid, item.vodId, item.name, item.pic) }) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
