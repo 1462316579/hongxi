@@ -262,8 +262,10 @@ fun VideoDetailScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { scope.launch { loading = true; error = null; runCatching { repo.fetchVideoDetail(vodId) }.onSuccess { detail = it; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } }
             }
             detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("无数据") }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item {
+            else -> {
+                @Composable
+                fun PlayerBlock(modifier: Modifier) {
+
                     var showPlayerControls by remember { mutableStateOf(true) }
                     var playerPos by remember { mutableLongStateOf(0L) }
                     var playerDur by remember { mutableLongStateOf(0L) }
@@ -277,9 +279,7 @@ fun VideoDetailScreen(
                         }
                     }
                     Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
+                        modifier
                             .background(Color.Black)
                             .pointerInput(isLocked, playerDur) {
                                 detectTapGestures(onTap = { if (!isLocked) showPlayerControls = !showPlayerControls })
@@ -497,8 +497,14 @@ fun VideoDetailScreen(
                             }
                         }
                     }
+                
                 }
-                if (!isFullscreen) {
+
+                if (isFullscreen) {
+                    PlayerBlock(Modifier.fillMaxSize())
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -813,6 +819,8 @@ fun VideoDetailScreen(
                             item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadReviews(reset = false) }) { Text("加载更多影评") } } }
                         }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    }
+                
                     }
                 }
                 }
