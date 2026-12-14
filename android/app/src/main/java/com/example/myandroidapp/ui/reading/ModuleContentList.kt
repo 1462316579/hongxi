@@ -3,6 +3,9 @@ package com.example.myandroidapp.ui.reading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -278,23 +281,18 @@ fun ModuleContentList(
             }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无${title}数据") }
             else -> {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    items.chunked(3).forEachIndexed { r, chunk ->
-                        if (r > 0) Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            chunk.forEach { item ->
-                                Box(Modifier.weight(1f)) {
-                                    BookModuleCard(
-                                        item = item,
-                                        onClick = { onItemTap(item.id, item.name, item.pic) }
-                                    )
-                                }
-                            }
-                        }
+                    items(items, key = { it.id }) { item ->
+                        BookModuleCard(
+                            item = item,
+                            onClick = { onItemTap(item.id, item.name, item.pic) }
+                        )
                     }
                 }
             }
