@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -187,11 +189,23 @@ fun DramaFeedCard(
 
         // 播放器
         if (isActive && currentEpisode != null) {
+            var isPlaying by remember(item.vodId) { mutableStateOf(false) }
+            var positionMs by remember(item.vodId) { mutableLongStateOf(0L) }
+            var durationMs by remember(item.vodId) { mutableLongStateOf(0L) }
+            LaunchedEffect(isActive, item.vodId) {
+                while (isActive) {
+                    isPlaying = exoPlayer.isPlaying
+                    positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    durationMs = exoPlayer.duration.coerceAtLeast(0L)
+                    kotlinx.coroutines.delay(500)
+                }
+            }
+
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         player = exoPlayer
-                        useController = true
+                        useController = false
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
@@ -209,6 +223,24 @@ fun DramaFeedCard(
                 boostSpeed = 2.0f,
                 onLongPressCenter = { showSettings = true }
             )
+
+            if (!isPlaying && !isBuffering && error == null) {
+                Box(
+                    modifier = Modifier.align(Alignment.Center).size(64.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(32.dp)).clickable { exoPlayer.play() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon("play_arrow_rounded", contentDescription = "播放", tint = Color.White, size = 36.sp)
+                }
+            }
+
+            if (durationMs > 0) {
+                LinearProgressIndicator(
+                    progress = { (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.White.copy(alpha = 0.18f),
+                )
+            }
 
             if (showSettings) {
                 ModalBottomSheet(
