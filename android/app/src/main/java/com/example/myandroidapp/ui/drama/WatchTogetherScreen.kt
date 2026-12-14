@@ -127,13 +127,11 @@ fun WatchTogetherScreen(
                     IconButton(onClick = { load() }) {
                         AppIcon("refresh_rounded", contentDescription = "刷新")
                     }
+                    IconButton(onClick = onCreateRoom) {
+                        AppIcon("add_rounded", contentDescription = "创建房间")
+                    }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onCreateRoom) {
-                AppIcon("add_rounded", contentDescription = "创建房间")
-            }
         }
     ) { inner ->
         Column(
