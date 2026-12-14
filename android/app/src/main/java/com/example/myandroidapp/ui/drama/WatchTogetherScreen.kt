@@ -193,13 +193,20 @@ fun WatchTogetherScreen(
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(room.roomName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                    if (room.hasPassword) Text("🔒", style = MaterialTheme.typography.bodySmall)
+                                    if (room.hasPassword) {
+                                        AppIcon("lock_rounded", contentDescription = "需密码", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+                                    }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text("片名：${room.vodName.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("房主：${room.userName.ifBlank { "-" }}  ·  在线 ${room.onlineCount} 人", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(6.dp))
-                                Text(if (room.hasPassword) "需要密码，点击加入" else "点击加入房间", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                Text("片名：${room.vodName.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(2.dp))
+                                Text("房主：${room.userName.ifBlank { "-" }}  ·  在线 ${room.onlineCount} 人", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (room.hasPassword) "需要密码" else "公开房间", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("点击加入", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
