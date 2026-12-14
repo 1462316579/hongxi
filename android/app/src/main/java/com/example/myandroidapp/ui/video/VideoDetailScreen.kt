@@ -731,7 +731,7 @@ fun VideoDetailScreen(
                             Spacer(Modifier.height(18.dp))
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 ActionIcon(
-                                    if (isFav) "star_rounded" else "star_outline",
+                                    if (isFav) "bookmark_rounded" else "bookmark_border_rounded",
                                     if (isFav) "已收藏" else "收藏",
                                     onClick = {
                                         scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }

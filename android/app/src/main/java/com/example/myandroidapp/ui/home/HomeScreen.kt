@@ -329,8 +329,8 @@ fun HomeScreen(
                             CustomAdWidget(position = 2, height = 180, marginStart = 8, marginEnd = 8, marginTop = 8, marginBottom = 0)
                         }
                         // Banner（对齐 maccms10-app: padding 8, height 200, radius 8）
-                        if (banners.isNotEmpty()) {
-                            item {
+                        item {
+                            if (banners.isNotEmpty()) {
                                 val pagerState = rememberPagerState(pageCount = { banners.size })
                                 Box(modifier = Modifier.padding(8.dp)) {
                                     HorizontalPager(state = pagerState) { page ->
@@ -382,6 +382,20 @@ fun HomeScreen(
                                                 )
                                             }
                                         }
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(8.dp)
+                                        .fillMaxWidth()
+                                        .height(200.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (loading) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                     }
                                 }
                             }

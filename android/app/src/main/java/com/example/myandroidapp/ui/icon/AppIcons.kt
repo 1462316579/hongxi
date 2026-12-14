@@ -31,21 +31,19 @@ fun appIconVector(name: String): ImageVector {
     val n = name.trim()
     return when (n) {
         // === maccms10-app (Lucide) mapping ===
-        "tv_rounded", "live_tv_rounded" -> Lucide.Tv
-        "radio_rounded" -> Lucide.Radio
-        "auto_stories_rounded", "menu_book_rounded", "book_rounded", "import_contacts_rounded" -> Lucide.BookOpen
-        "collections_bookmark_rounded", "chrome_reader_mode_rounded" -> Lucide.Book
-        "group_rounded", "groups_rounded", "people_rounded" -> Lucide.UsersRound
+        "tv_rounded" -> Lucide.Tv
+        "live_tv_rounded", "radio_rounded" -> Lucide.Radio
+        "menu_book_rounded", "import_contacts_rounded" -> Lucide.BookOpen
+        "auto_stories_rounded", "book_rounded", "collections_bookmark_rounded", "chrome_reader_mode_rounded" -> Lucide.Book
+        "group_rounded", "groups_rounded", "people_rounded", "people_alt_rounded", "group_outlined" -> Lucide.UsersRound
         "person_rounded", "person_outline_rounded" -> Lucide.User
         "notifications_rounded", "notifications_none_rounded" -> Lucide.Bell
         "qr_code_scanner_rounded", "center_focus_strong_rounded", "qr_code_rounded" -> Lucide.ScanLine
         "dark_mode_rounded", "light_mode_rounded", "brightness_6_rounded" -> Lucide.Sun
         "movie_rounded", "smart_display_rounded", "slideshow_rounded" -> Lucide.Clapperboard
-        "favorite_rounded" -> Lucide.Heart
-        "favorite_border" -> Lucide.Heart
-        "bookmark_rounded" -> Lucide.Bookmark
-        "star_rounded" -> Lucide.Star
-        "bookmark_border_rounded", "star_outline" -> Lucide.Star
+        "bookmark_rounded", "bookmark_border_rounded" -> Lucide.Bookmark
+        "favorite_rounded", "favorite_border_rounded", "favorite_border" -> Lucide.ThumbsUp
+        "star_rounded", "star_outline", "star_border_rounded", "star_half_rounded" -> Lucide.Star
         "card_giftcard_rounded" -> Lucide.Gift
         "download_rounded", "file_download_outlined" -> Lucide.Download
         "settings_rounded" -> Lucide.Settings
@@ -72,6 +70,7 @@ fun appIconVector(name: String): ImageVector {
         "thumb_up_alt_outlined", "thumb_up_rounded" -> Lucide.ThumbsUp
         "share_rounded" -> Lucide.Share2
         "send_rounded" -> Lucide.Send
+        "send_horizontal_rounded" -> Lucide.SendHorizontal
         "close_rounded" -> Lucide.X
         "arrow_upward_rounded" -> Lucide.ArrowUp
         "arrow_downward_rounded" -> Lucide.ArrowDown
@@ -108,7 +107,7 @@ fun appIconVector(name: String): ImageVector {
         "stars_rounded" -> Lucide.Star
         "theaters_rounded" -> Lucide.Clapperboard
         "photo_library_outlined", "photo_library_rounded" -> Lucide.Image
-        "people_alt_rounded", "group_outlined" -> Lucide.Users
+
         "confirmation_number", "confirmation_number_outlined", "confirmation_number_rounded" -> Lucide.Tag
         "close" -> Lucide.X
         "play_circle_outline", "play_circle_outline_rounded" -> Lucide.CirclePlay
@@ -181,14 +180,13 @@ fun appIconVector(name: String): ImageVector {
         "done_all_rounded" -> Lucide.CheckCheck
         "block_rounded" -> Lucide.Ban
         "flag_rounded" -> Lucide.Flag
-        "star_half_rounded" -> Lucide.Star
-        "star_border_rounded" -> Lucide.Star
+        "star_rate_rounded" -> Lucide.Star
         "comment_rounded" -> Lucide.MessageSquare
         "alternate_email_rounded" -> Lucide.AtSign
         "dashboard_rounded" -> Lucide.LayoutGrid
         "manage_accounts_rounded" -> Lucide.User
         "person_add_rounded" -> Lucide.UserPlus
-        "people_outline_rounded" -> Lucide.Users
+        "people_outline_rounded" -> Lucide.UsersRound
         "notifications_active_rounded" -> Lucide.Bell
         "notifications_off_rounded" -> Lucide.BellOff
 
@@ -204,10 +202,11 @@ fun appIconVector(name: String): ImageVector {
             n.contains("settings") -> Lucide.Settings
             n.contains("download") -> Lucide.Download
             n.contains("refresh") -> Lucide.RotateCw
-            n.contains("favorite") || n.contains("heart") -> Lucide.Heart
+            n.contains("favorite") || n.contains("bookmark") -> Lucide.Bookmark
+            n.contains("heart") -> Lucide.Heart
             n.contains("star") -> Lucide.Star
             n.contains("person") || n.contains("account") -> Lucide.User
-            n.contains("people") || n.contains("group") -> Lucide.Users
+            n.contains("people") || n.contains("group") -> Lucide.UsersRound
             n.contains("lock_open") || n.contains("unlock") -> Lucide.LockOpen
             n.contains("lock") -> Lucide.Lock
             n.contains("calendar") || n.contains("schedule") -> Lucide.Calendar
@@ -219,7 +218,8 @@ fun appIconVector(name: String): ImageVector {
             n.contains("edit") || n.contains("create") -> Lucide.Pencil
             n.contains("info") -> Lucide.Info
             n.contains("movie") || n.contains("theaters") || n.contains("slideshow") -> Lucide.Clapperboard
-            n.contains("tv") || n.contains("live") -> Lucide.Tv
+            n.contains("live") -> Lucide.Radio
+            n.contains("tv") -> Lucide.Tv
             n.contains("book") || n.contains("menu_book") || n.contains("import_contacts") -> Lucide.BookOpen
             n.contains("photo") || n.contains("image") -> Lucide.Image
             n.contains("camera") -> Lucide.Camera
