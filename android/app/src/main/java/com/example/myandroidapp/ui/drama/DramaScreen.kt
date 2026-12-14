@@ -313,15 +313,15 @@ private fun CategoryModeContent(
             when {
                 state.loading && state.items.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White)
+                        CircularProgressIndicator()
                     }
                 }
                 state.error != null && state.items.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error ?: "加载失败", color = Color.White.copy(alpha = 0.9f))
+                            Text(state.error ?: "加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
-                            TextButton(onClick = onRefresh) { Text("重试", color = Color.White) }
+                            TextButton(onClick = onRefresh) { Text("重试") }
                         }
                     }
                 }
@@ -329,7 +329,7 @@ private fun CategoryModeContent(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             if (state.keyword.isBlank()) "暂无短剧" else "没有找到相关短剧",
-                            color = Color.White.copy(alpha = 0.75f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -354,7 +354,7 @@ private fun CategoryModeContent(
                             if (state.loadingMore) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                     }
                                 }
                             }
@@ -482,18 +482,23 @@ private fun FilterPill(
     onClick: () -> Unit,
     dark: Boolean,
 ) {
-    val bg = when {
-        selected -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
+    val bg = if (dark) {
+        if (selected) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f)
+    } else {
+        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
     }
-    val fg = if (selected) Color.White else Color.White.copy(alpha = 0.75f)
+    val fg = if (dark) {
+        if (selected) Color.White else Color.White.copy(alpha = 0.75f)
+    } else {
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Box(
         modifier = Modifier
             .background(bg, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Text(text = text, color = fg, fontSize = 13.sp, maxLines = 1)
+        Text(text = text, color = fg, fontSize = 13.sp, maxLines = 1, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
