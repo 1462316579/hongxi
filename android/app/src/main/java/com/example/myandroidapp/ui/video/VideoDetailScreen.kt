@@ -550,6 +550,7 @@ fun VideoDetailScreen(
 
                         Spacer(Modifier.height(18.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
+                            ActionIcon("tune_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
                             ActionIcon(
                                 if (isFav) "favorite_rounded" else "favorite_border",
                                 if (isFav) "已收藏" else "收藏",
@@ -560,12 +561,12 @@ fun VideoDetailScreen(
                                 bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
                                 modifier = Modifier.weight(1f)
                             )
+                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
+                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
                             ActionIcon("share_rounded", "分享", onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
                                 context.startActivity(Intent.createChooser(shareIntent, "分享"))
                             }, modifier = Modifier.weight(1f))
-                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
-                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
                         }
                     }
                     }
@@ -604,53 +605,6 @@ fun VideoDetailScreen(
                     0 -> {
                         item {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                // 播放源卡片
-                                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                                                AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 16.sp)
-                                            }
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("播放源", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                            Spacer(Modifier.weight(1f))
-                                            Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        Spacer(Modifier.height(12.dp))
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            itemsIndexed(sources) { idx, s ->
-                                                val selected = idx == sourceIndex
-                                                Box(modifier = Modifier.clickable { sourceIndex = idx; episodeIndex = 0 }) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .padding(top = 6.dp, end = 6.dp)
-                                                            .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                            .then(if (selected) Modifier.padding(0.dp) else Modifier)
-                                                            .padding(horizontal = 18.dp, vertical = 8.dp)
-                                                    ) {
-                                                        Text(
-                                                            s.displayName,
-                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF4B5563),
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                            fontSize = 13.sp
-                                                        )
-                                                    }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .background(if (selected) Color(0xFF2FA36B) else Color(0xFFE5E7EB), RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    ) {
-                                                        Text("${s.episodes.size}", fontSize = 9.sp, color = if (selected) Color.White else Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Spacer(Modifier.height(12.dp))
-
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
