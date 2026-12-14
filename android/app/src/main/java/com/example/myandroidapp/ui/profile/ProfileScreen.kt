@@ -91,7 +91,6 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
     ) {
@@ -114,24 +113,28 @@ fun ProfileScreen(
             shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
-            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.padding(16.dp).clickable { if (!loggedIn) onLogin() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(60.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    AppIcon("person_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 30.sp)
+                    val avatar = user?.avatar?.trim().orEmpty()
+                    if (avatar.isNotBlank()) {
+                        AsyncImage(model = ApiClient.resolveUrl(avatar), contentDescription = "头像", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        AppIcon("person_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 30.sp)
+                    }
                 }
                 Spacer(Modifier.size(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (loggedIn) user?.displayName.orEmpty() else "点击登录",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { if (!loggedIn) onLogin() }
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (loggedIn) "ID: ${user?.id ?: 0}  积分: ${user?.points ?: 0}" else "登录后可同步历史、收藏、消息等",
+                        text = if (loggedIn) "ID: ${user?.id ?: 0}" else "登录后可同步历史、收藏、消息等",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -139,6 +142,7 @@ fun ProfileScreen(
                 if (!loggedIn) {
                     Button(onClick = onLogin, shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { Text("登录") }
                 } else {
+                    TextButton(onClick = onEditProfile) { Text("编辑") }
                     TextButton(onClick = { SessionManager.logout(context) }) { Text("退出") }
                 }
             }
@@ -232,7 +236,7 @@ fun ProfileScreen(
                         AppIcon(item.icon, contentDescription = item.title, tint = MaterialTheme.colorScheme.primary, size = 20.sp)
                         Spacer(Modifier.width(12.dp))
                         Text(item.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        AppIcon("keyboard_arrow_down_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp, modifier = Modifier)
+                        AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp)
                     }
                     if (index != menuList.lastIndex) {
                         HorizontalDivider(modifier = Modifier.padding(start = 46.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
