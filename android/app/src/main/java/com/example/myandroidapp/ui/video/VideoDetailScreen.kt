@@ -95,6 +95,10 @@ fun VideoDetailScreen(
 
     // reviews
     var reviewsLoading by remember { mutableStateOf(false) }
+    var commentPage by remember { mutableIntStateOf(1) }
+    var reviewPage by remember { mutableIntStateOf(1) }
+    var commentHasMore by remember { mutableStateOf(false) }
+    var reviewHasMore by remember { mutableStateOf(false) }
     var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var reviewInput by remember { mutableStateOf("") }
     var reviewScore by remember { mutableFloatStateOf(8f) }
@@ -120,10 +124,12 @@ fun VideoDetailScreen(
         })
     }
 
-    fun loadComments() {
+    fun loadComments(reset: Boolean = true) {
         scope.launch {
+            if (reset) { commentPage = 1; commentHasMore = false }
+            val pageToLoad = if (reset) 1 else commentPage + 1
             commentsLoading = true
-            runCatching { api.getComments(vodId = vodId, mid = 1, page = 1, limit = 30) }
+            runCatching { api.getComments(vodId = vodId, mid = 1, page = pageToLoad, limit = 30) }
                 .onSuccess { res ->
                     val list = when {
                         res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
@@ -131,16 +137,21 @@ fun VideoDetailScreen(
                         res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
                         else -> com.google.gson.JsonArray()
                     }
-                    comments = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                    val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                    comments = if (reset) mapped else (comments + mapped)
+                    commentPage = pageToLoad
+                    commentHasMore = mapped.size >= 30
                 }
             commentsLoading = false
         }
     }
 
-    fun loadReviews() {
+    fun loadReviews(reset: Boolean = true) {
         scope.launch {
+            if (reset) { reviewPage = 1; reviewHasMore = false }
+            val pageToLoad = if (reset) 1 else reviewPage + 1
             reviewsLoading = true
-            runCatching { api.getReviews(vodId = vodId, mid = 1, page = 1, limit = 30) }
+            runCatching { api.getReviews(vodId = vodId, mid = 1, page = pageToLoad, limit = 30) }
                 .onSuccess { res ->
                     val list = when {
                         res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
@@ -148,7 +159,10 @@ fun VideoDetailScreen(
                         res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
                         else -> com.google.gson.JsonArray()
                     }
-                    reviews = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                    val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                    reviews = if (reset) mapped else (reviews + mapped)
+                    reviewPage = pageToLoad
+                    reviewHasMore = mapped.size >= 30
                 }
             reviewsLoading = false
         }
@@ -763,6 +777,9 @@ fun VideoDetailScreen(
                                 scope.launch { runCatching { api.deleteComment(mapOf("comment_id" to id)) }; loadComments() }
                             })
                         }
+                        if (commentHasMore && !commentsLoading) {
+                            item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadComments(reset = false) }) { Text("加载更多评论") } } }
+                        }
                         if (!commentsLoading && comments.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无评论", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                     2 -> {
@@ -788,6 +805,9 @@ fun VideoDetailScreen(
                                 val id = r.get("review_id")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@ReviewRow
                                 scope.launch { runCatching { api.likeReview(mapOf("comment_id" to id, "dianzan" to true)) }; loadReviews() }
                             })
+                        }
+                        if (reviewHasMore && !reviewsLoading) {
+                            item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadReviews(reset = false) }) { Text("加载更多影评") } } }
                         }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
