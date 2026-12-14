@@ -115,7 +115,16 @@ fun VideoDetailScreen(
     var avgScore by remember { mutableStateOf("") }
     var recommendItems by remember { mutableStateOf<List<com.example.myandroidapp.data.model.VideoItem>>(emptyList()) }
 
-    val exoPlayer = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+    val exoPlayer = remember {
+        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+        val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory))
+            .build()
+            .apply { playWhenReady = true }
+    }
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
 
     var adShown by remember { mutableStateOf(false) }
