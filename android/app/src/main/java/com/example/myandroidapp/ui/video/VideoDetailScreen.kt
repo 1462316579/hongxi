@@ -491,22 +491,20 @@ fun VideoDetailScreen(
                                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF2FA36B), inactiveTrackColor = Color.White.copy(alpha = 0.35f))
                                 )
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(32.dp)) {
+                                        AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 22.sp)
+                                    }
                                     Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
-                                    Text(" / ", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
-                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
                                     Spacer(Modifier.weight(1f))
+                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+                                    Spacer(Modifier.width(8.dp))
                                     Text("${playbackSpeed}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
                                         val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
                                         val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
                                         playbackSpeed = next
                                         exoPlayer.setPlaybackSpeed(next)
                                     }.padding(horizontal = 6.dp, vertical = 4.dp))
-                                    Text("下一集", color = if (episodeIndex < episodes.size - 1) Color.White else Color.White.copy(alpha = 0.4f), fontSize = 12.sp, modifier = Modifier.clickable {
-                                        if (episodeIndex < episodes.size - 1) episodeIndex++ else android.widget.Toast.makeText(context, "已经是最后一集", android.widget.Toast.LENGTH_SHORT).show()
-                                    }.padding(horizontal = 6.dp, vertical = 4.dp))
-                                    Text(if (danmakuEnabled) "弹幕开" else "弹幕关", color = if (danmakuEnabled) Color(0xFF7CFFB2) else Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.clickable { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }.padding(horizontal = 6.dp, vertical = 4.dp))
                                     Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 6.dp, vertical = 4.dp))
-                                    Text("锁定", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { isLocked = true }.padding(horizontal = 6.dp, vertical = 4.dp))
                                     Text(if (isFullscreen) "退出全屏" else "全屏", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { isFullscreen = !isFullscreen }.padding(horizontal = 6.dp, vertical = 4.dp))
                                 }
                             }
@@ -519,40 +517,6 @@ fun VideoDetailScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
-
-                        item {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AssistChip(onClick = {
-                                        val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
-                                        val cur = exoPlayer.playbackParameters.speed
-                                        val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
-                                        playbackSpeed = next
-                                        exoPlayer.setPlaybackSpeed(next)
-                                        android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
-                                    }, label = { Text("倍速 ${playbackSpeed}x") })
-                                    AssistChip(onClick = { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }, label = { Text(if (danmakuEnabled) "弹幕开" else "弹幕关") })
-                                    AssistChip(onClick = { showDanmakuSettingsSheet = true }, label = { Text("弹幕设置") })
-                                }
-                                if (danmakuEnabled) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        OutlinedTextField(value = danmakuInput, onValueChange = { danmakuInput = it }, modifier = Modifier.weight(1f), placeholder = { Text("发个友善的弹幕见证当下") }, singleLine = true, shape = RoundedCornerShape(10.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Button(onClick = { val t = danmakuInput.trim(); if (t.isNotEmpty()) { danmakus.add(t); danmakuInput = "" } }, shape = RoundedCornerShape(10.dp)) { Text("发送") }
-                                    }
-                                    if (showDanmakuSettings) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Text("不透明度 ${(danmakuOpacity * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Slider(value = danmakuOpacity, onValueChange = { danmakuOpacity = it }, valueRange = 0.2f..1f)
-                                        Text("字号 ${danmakuFontSize.toInt()}sp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Slider(value = danmakuFontSize, onValueChange = { danmakuFontSize = it }, valueRange = 12f..24f)
-                                        Text("速度 ${String.format("%.1f", danmakuSpeed)}x", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Slider(value = danmakuSpeed, onValueChange = { danmakuSpeed = it }, valueRange = 0.5f..2f)
-                                    }
-                                }
-                            }
-                        }
                 item {
                     // 视频信息卡（对齐 vedios_content.dart：海报+标题/详情+标签+操作按钮，同一卡片）
                     Surface(
