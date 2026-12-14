@@ -183,12 +183,12 @@ fun HomeScreen(
 
                 Spacer(Modifier.width(12.dp))
                 if (showLive) {
-                    IconButton(onClick = onOpenLive, modifier = Modifier.size(34.dp)) {
+                    Box(modifier = Modifier.size(34.dp).clickable { onOpenLive() }, contentAlignment = Alignment.Center) {
                         AppIcon("live_tv_rounded", contentDescription = "直播", tint = MaterialTheme.colorScheme.onSurface, size = 26.sp)
                     }
                     Spacer(Modifier.width(12.dp))
                 }
-                IconButton(onClick = onOpenSchedule, modifier = Modifier.size(34.dp)) {
+                Box(modifier = Modifier.size(34.dp).clickable { onOpenSchedule() }, contentAlignment = Alignment.Center) {
                     AppIcon("calendar_month", contentDescription = "排期", tint = MaterialTheme.colorScheme.onSurface, size = 26.sp)
                 }
             }
@@ -434,7 +434,7 @@ private fun CategorySection(
                     .clickable { onMoreTap() },
                 contentAlignment = Alignment.Center
             ) {
-                AppIcon("chevron_right_rounded", contentDescription = "更多", tint = Color.White, size = 14.sp)
+                AppIcon("chevron_right_rounded", contentDescription = "更多", tint = Color.White, size = 20.sp)
             }
         }
 

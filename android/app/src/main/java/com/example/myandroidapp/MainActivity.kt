@@ -105,10 +105,14 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.background,
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    MaterialTheme.colorScheme.background
+                                if (dark) listOf(
+                                    Color(0xFF0B1220),
+                                    Color(0xFF151C31),
+                                    Color(0xFF1C1428)
+                                ) else listOf(
+                                    Color(0xFFEAF7FF),
+                                    Color(0xFFF7F3FF),
+                                    Color(0xFFFFF6EA)
                                 )
                             )
                         )
