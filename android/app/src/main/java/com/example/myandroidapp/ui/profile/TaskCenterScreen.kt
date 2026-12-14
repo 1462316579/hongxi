@@ -58,18 +58,35 @@ fun TaskCenterScreen(onBack: () -> Unit) {
             runCatching { repo.fetchTasks() }
                 .onSuccess { res ->
                     val data = if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
-                    points = asInt(data, "points")
-                    todayEarned = asInt(data, "today_earned")
-                    sign = if (data.has("sign") && data.get("sign").isJsonObject) data.getAsJsonObject("sign") else JsonObject()
-                    tasks = data.get("tasks")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }?.filter { asInt(it, "task_status", 1) != 0 }.orEmpty()
-                    milestones = (data.get("milestones") ?: sign?.get("milestones"))?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }.orEmpty()
+                    points = asInt(data, "points", asInt(data, "user_points", asInt(data, "score")))
+                    todayEarned = asInt(data, "today_earned", asInt(data, "today_points"))
+                    sign = when {
+                        data.has("sign") && data.get("sign").isJsonObject -> data.getAsJsonObject("sign")
+                        data.has("sign_info") && data.get("sign_info").isJsonObject -> data.getAsJsonObject("sign_info")
+                        else -> JsonObject()
+                    }
+                    val taskArr = when {
+                        data.get("tasks")?.isJsonArray == true -> data.getAsJsonArray("tasks")
+                        data.get("list")?.isJsonArray == true -> data.getAsJsonArray("list")
+                        data.get("task_list")?.isJsonArray == true -> data.getAsJsonArray("task_list")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    tasks = taskArr.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
+                        .filter { asInt(it, "task_status", asInt(it, "status_flag", 1)) != 0 }
+                    val milestoneArr = when {
+                        data.get("milestones")?.isJsonArray == true -> data.getAsJsonArray("milestones")
+                        sign?.get("milestones")?.isJsonArray == true -> sign!!.getAsJsonArray("milestones")
+                        data.get("sign_milestones")?.isJsonArray == true -> data.getAsJsonArray("sign_milestones")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    milestones = milestoneArr.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
                     loading = false
                 }.onFailure { error = it.message; loading = false }
         }
     }
     LaunchedEffect(Unit) { load() }
 
-    val signed = asBool(sign, "signed") || asBool(sign, "is_signed")
+    val signed = asBool(sign, "signed") || asBool(sign, "is_signed") || asBool(sign, "signed_today") || asBool(sign, "is_sign")
     val continuous = asInt(sign, "continuous")
     val totalDays = asInt(sign, "days")
     val monthDays = asInt(sign, "month")

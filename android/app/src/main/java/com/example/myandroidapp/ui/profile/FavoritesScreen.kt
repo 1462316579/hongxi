@@ -1,10 +1,12 @@
 package com.example.myandroidapp.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +27,9 @@ import com.example.myandroidapp.data.repository.UserRepository
 import com.example.myandroidapp.data.session.SessionManager
 import com.example.myandroidapp.ui.icon.AppIcon
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,8 +40,6 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name:
     var items by remember { mutableStateOf<List<FavoriteItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    val modules = listOf(0 to "全部", 1 to "剧集", 13 to "短剧", 2 to "小说", 12 to "漫画")
-    var selectedMid by remember { mutableIntStateOf(0) }
     var gen by remember { mutableIntStateOf(0) }
     val removing = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -46,14 +49,10 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name:
         loading = true; error = null
         scope.launch {
             runCatching {
-                if (selectedMid == 0) {
-                    val merged = mutableListOf<FavoriteItem>()
-                    for (m in listOf(1, 13, 2, 12)) merged.addAll(repo.fetchFavorites(mid = m))
-                    val seen = HashSet<String>()
-                    merged.filter { seen.add("${it.mid}-${it.vodId}-${it.id}") }
-                } else {
-                    repo.fetchFavorites(mid = selectedMid)
-                }
+                val merged = mutableListOf<FavoriteItem>()
+                for (m in listOf(1, 13, 2, 12)) merged.addAll(repo.fetchFavorites(mid = m))
+                val seen = HashSet<String>()
+                merged.filter { seen.add("${it.mid}-${it.vodId}-${it.id}") }
             }.onSuccess {
                 if (myGen != gen) return@launch
                 items = it; loading = false
@@ -64,58 +63,144 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name:
         }
     }
 
-    LaunchedEffect(selectedMid) { load() }
+    LaunchedEffect(Unit) { load() }
 
-    Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(title = { Text("我的收藏") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
-    }) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner)) {
-            androidx.compose.foundation.lazy.LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp)
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                itemsIndexed(modules) { _, pair ->
-                    val (mid, label) = pair
-                    FilterChip(selected = selectedMid == mid, onClick = { selectedMid = mid }, label = { Text(label) })
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .border(1.dp, Color(0xFFE5E7EB), CircleShape)
+                        .align(Alignment.CenterStart)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon("arrow_back_rounded", contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface, size = 20.sp)
+                    }
                 }
+
+                Text(
+                    "我的收藏",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+
+                Spacer(Modifier.size(40.dp).align(Alignment.CenterEnd))
             }
-            HorizontalDivider()
-            when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败", color = MaterialTheme.colorScheme.error) }
-                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无收藏内容", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(items, key = { _, fav -> "${fav.mid}-${fav.vodId}-${fav.id}" }) { _, item ->
-                        val key = "${item.mid}-${item.vodId}-${item.id}"
-                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.mid, item.vodId, item.name, item.pic) }) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width(74.dp).height(104.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                    AsyncImage(model = ApiClient.resolveUrl(item.pic), contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text(moduleLabel(item.mid), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        }
+    ) { inner ->
+        when {
+            loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            error != null && items.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text(error ?: "加载失败", color = MaterialTheme.colorScheme.error) }
+            items.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("暂无收藏内容", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(inner),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                itemsIndexed(items, key = { _, fav -> "${fav.mid}-${fav.vodId}-${fav.id}" }) { _, item ->
+                    val key = "${item.mid}-${item.vodId}-${item.id}"
+                    val typeLabel = moduleLabel(item.mid)
+                    val timeText = if (item.time > 0) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(item.time * 1000L)) else ""
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.mid, item.vodId, item.name, item.pic) }
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFECEFF3))) {
+                                val pic = item.pic.trim()
+                                if (pic.isNotBlank()) {
+                                    AsyncImage(
+                                        model = ApiClient.resolveUrl(pic),
+                                        contentDescription = item.name,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        AppIcon(
+                                            when (item.mid) { 2 -> "menu_book_rounded"; 12 -> "photo_library_outlined"; 13 -> "movie_rounded"; else -> "play_circle_outline" },
+                                            contentDescription = null,
+                                            tint = Color(0xFF9AA0A6),
+                                            size = 28.sp
+                                        )
                                     }
                                 }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name.ifBlank { "视频 ${item.vodId}" }, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(moduleLabel(item.mid), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        if (item.time > 0) java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.time * 1000L)) else "",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(typeLabel, color = Color.White, fontSize = 10.sp)
                                 }
-                                TextButton(enabled = removing[key] != true, onClick = {
+                            }
+
+                            Spacer(Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    item.name.ifBlank { "$typeLabel ${item.vodId}" },
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "已收藏$typeLabel",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF2F7DF6),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (timeText.isNotBlank()) timeText else " ",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+
+                            Surface(
+                                onClick = {
                                     removing[key] = true
                                     scope.launch {
                                         runCatching { interactionRepo.toggleFavorite(item.vodId, item.name, item.pic, mid = item.mid, currentlyFav = true) }
                                         removing.remove(key)
                                         load()
                                     }
-                                }) { Text(if (removing[key] == true) "..." else "取消收藏") }
+                                },
+                                shape = CircleShape,
+                                color = Color(0xFFF3F4F6),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (removing[key] == true) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        AppIcon("delete_outline", contentDescription = "取消收藏", tint = Color(0xFFFF6B6B), size = 18.sp)
+                                    }
+                                }
                             }
                         }
                     }
