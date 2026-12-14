@@ -1,18 +1,20 @@
 package com.example.myandroidapp.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -28,85 +30,93 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
+fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
+    val api = remember { ApiClient.api }
     val gson = remember { Gson() }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var data by remember { mutableStateOf<Map<String, List<VideoItem>>>(emptyMap()) }
-    var reloadKey by remember { mutableIntStateOf(0) }
-
+    val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now() }
-    val isSunday = today.dayOfWeek.value == 7
-    val weekOffset = if (isSunday) 1 else 0
-    val mondayBasedIndex = if (isSunday) 0 else (today.dayOfWeek.value - 1) // 0=周一
-    val startDate = if (isSunday) today.plusDays(1) else today.minusDays(mondayBasedIndex.toLong())
-    val dates = remember { (0..6).map { startDate.plusDays(it.toLong()) } }
+    val weekOffset = remember(today) { if (today.dayOfWeek.value == 7) 1 else 0 }
+    val baseDate = remember(today, weekOffset) { today.plusDays(weekOffset.toLong()) }
+    val start = remember(baseDate) { baseDate.minusDays((baseDate.dayOfWeek.value - 1).toLong()) } // Monday
+    val dates = remember(start) { (0..6).map { start.plusDays(it.toLong()) } }
     val labels = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-    val keys = listOf("1", "2", "3", "4", "5", "6", "7") // API may use 1..7 or mon..sun
+    var selectedTab by remember { mutableIntStateOf((if (weekOffset == 1) 0 else (today.dayOfWeek.value - 1)).coerceIn(0, 6)) }
+    var data by remember { mutableStateOf<Map<String, List<VideoItem>>>(emptyMap()) }
+    var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    var selectedTab by remember { mutableIntStateOf(mondayBasedIndex.coerceIn(0, 6)) }
-
-    fun parseList(el: com.google.gson.JsonElement?): List<VideoItem> {
-        if (el == null || el.isJsonNull) return emptyList()
-        val arr = when {
-            el.isJsonArray -> el.asJsonArray
-            el.isJsonObject -> {
-                val o = el.asJsonObject
-                when {
-                    o.has("list") && o.get("list").isJsonArray -> o.getAsJsonArray("list")
-                    o.has("data") && o.get("data").isJsonArray -> o.getAsJsonArray("data")
-                    else -> com.google.gson.JsonArray()
-                }
-            }
-            else -> com.google.gson.JsonArray()
+    fun parseItems(raw: Any?): List<VideoItem> {
+        val arr = when (raw) {
+            is List<*> -> raw
+            else -> return emptyList()
         }
-        return arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
+        return arr.mapNotNull { el ->
+            runCatching {
+                val obj = el as? JsonObject ?: gson.toJsonTree(el).asJsonObject
+                gson.fromJson(obj, VideoItem::class.java)
+            }.getOrNull()
+        }.filter { it.vodId > 0 || it.vodName.isNotBlank() }
     }
 
-    LaunchedEffect(reloadKey) {
+    fun load(isRefresh: Boolean = false) {
         scope.launch {
-            loading = true; error = null
-            runCatching { ApiClient.api.getSchedule(weekOffset = weekOffset) }
-                .onSuccess { res ->
-                    // 对齐 maccms10-app：data.schedule 或 data 本身是按天分组的 map
-                    val root = when {
-                        res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
-                        else -> res
+            if (isRefresh) refreshing = true else loading = true
+            error = null
+            runCatching { api.getSchedule(weekOffset = weekOffset) }.onSuccess { res ->
+                val root: JsonObject = when {
+                    res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
+                    else -> res
+                }
+                val map = mutableMapOf<String, List<VideoItem>>()
+                for ((k, v) in root.entrySet()) {
+                    if (v != null && v.isJsonArray) {
+                        map[k] = parseItems(v.asJsonArray.map { it })
+                    } else if (v != null && v.isJsonObject) {
+                        // sometimes nested {list:[]}
+                        val obj = v.asJsonObject
+                        if (obj.has("list") && obj.get("list").isJsonArray) {
+                            map[k] = parseItems(obj.getAsJsonArray("list").map { it })
+                        }
                     }
-                    val scheduleObj = when {
-                        root.has("schedule") && root.get("schedule").isJsonObject -> root.getAsJsonObject("schedule")
-                        else -> root
-                    }
-                    val map = mutableMapOf<String, List<VideoItem>>()
-                    val nameKeys = mapOf("mon" to "1", "tue" to "2", "wed" to "3", "thu" to "4", "fri" to "5", "sat" to "6", "sun" to "7",
-                        "monday" to "1", "tuesday" to "2", "wednesday" to "3", "thursday" to "4", "friday" to "5", "saturday" to "6", "sunday" to "7")
-                    for ((k, v) in scheduleObj.entrySet()) {
-                        val nk = nameKeys[k.lowercase()] ?: k
-                        map[nk] = parseList(v)
-                    }
-                    // 兼容部分后端直接把天数据放在根层
-                    for ((k, v) in res.entrySet()) {
-                        val nk = nameKeys[k.lowercase()] ?: k
-                        if (nk in keys && !map.containsKey(nk)) map[nk] = parseList(v)
-                    }
-                    data = map
-                    loading = false
-                }.onFailure { error = it.message; loading = false }
+                }
+                data = map
+                loading = false
+                refreshing = false
+            }.onFailure {
+                error = it.message ?: "加载失败"
+                loading = false
+                refreshing = false
+            }
         }
     }
 
-    val selectedKey = keys[selectedTab]
-    val items = data[selectedKey].orEmpty()
+    LaunchedEffect(Unit) { load() }
 
-    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0.dp)) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner).statusBarsPadding().navigationBarsPadding()) {
-            // 顶部栏
+    val selectedKey = ((selectedTab + 1) + 7 * weekOffset).toString()
+    val dayIndex = (selectedKey.toInt() - 1) % 7
+    val candidates = listOf(
+        selectedKey,
+        "weekday$selectedKey",
+        "week_$selectedKey",
+        listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")[dayIndex],
+        labels[dayIndex],
+    )
+    val items = candidates.firstNotNullOfOrNull { data[it] } ?: emptyList()
+    val accent = Color(0xFF2F7DF6)
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .statusBarsPadding()
+        ) {
+            // Header (对齐 maccms10-app: back + title)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -115,22 +125,26 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    modifier = Modifier.size(40.dp).border(1.dp, Color(0xFFE5E7EB), CircleShape)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        AppIcon("arrow_back_rounded", contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface, size = 20.sp)
+                        AppIcon("arrow_back_rounded", contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface, size = 18.sp)
                     }
                 }
-                Spacer(Modifier.width(14.dp))
-                Text("更新排期", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "更新排期",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
-            // 日期选择器
+            // Tabs (对齐 maccms10-app: 周几 + 日期，两行，指示线)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 12.dp),
             ) {
                 labels.forEachIndexed { i, label ->
                     val d = dates[i]
@@ -144,23 +158,22 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
                     ) {
                         Text(
                             label,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (selected) Color(0xFF2F7DF6) else Color(0xFF8A8F98)
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             "${d.monthValue}/${d.dayOfMonth}",
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (selected) Color(0xFF2F7DF6) else Color(0xFF8A8F98)
+                            fontSize = 10.sp,
+                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Box(
                             Modifier
-                                .width(28.dp)
-                                .height(3.dp)
-                                .background(if (selected) Color(0xFF2F7DF6) else Color.Transparent, RoundedCornerShape(2.dp))
+                                .width(if (selected) 28.dp else 0.dp)
+                                .height(2.dp)
+                                .background(if (selected) accent else Color.Transparent, RoundedCornerShape(1.dp))
                         )
                     }
                 }
@@ -172,67 +185,109 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(error ?: "加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { reloadKey++ }) { Text("重试") }
+                        TextButton(onClick = { load() }) { Text("重试") }
                     }
                 }
-                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        modifier = Modifier.padding(top = 120.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .background(Color.White.copy(alpha = 0.35f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(84.dp)
-                                    .background(Color.White.copy(alpha = 0.55f), CircleShape),
-                                contentAlignment = Alignment.Center
+                else -> PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = { load(isRefresh = true) },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (items.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Column(
+                                modifier = Modifier.padding(top = 120.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                AppIcon("calendar_month", contentDescription = null, tint = Color(0xFFB8C2CC), size = 44.sp)
+                                AppIcon("calendar_today_outlined", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), size = 48.sp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("当日暂无更新", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(Modifier.height(18.dp))
-                        Text("当日暂无更新", fontSize = 15.sp, color = Color(0xFF9AA0A6))
-                    }
-                }
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(items, key = { it.vodId }) { item ->
-                        Surface(
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                            modifier = Modifier.fillMaxWidth().clickable { if (item.vodId > 0) onOpenVideo(item.vodId) }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 100.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(
-                                    model = ApiClient.resolveUrl(item.vodPic),
-                                    contentDescription = item.vodName,
-                                    modifier = Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(10.dp)),
-                                    contentScale = ContentScale.Crop
+                            items(items, key = { it.vodId }) { item ->
+                                SchedulePosterCard(
+                                    item = item,
+                                    badge = item.vodRemarks.takeIf { it.isNotBlank() },
+                                    onClick = { if (item.vodId > 0) onOpenVideo(item.vodId) }
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.vodName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(item.vodRemarks.ifBlank { "更新中" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF2F7DF6))
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(listOfNotNull(item.vodArea.takeIf { it.isNotBlank() }, item.vodYear.takeIf { it.isNotBlank() }).joinToString(" / "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2F7DF6))
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SchedulePosterCard(item: VideoItem, badge: String?, onClick: () -> Unit) {
+    val imageUrl = ApiClient.resolveUrl(item.vodPic)
+    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFE9EDF2))
+        ) {
+            if (imageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = item.vodName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.45f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.18f)
+                            )
+                        )
+                    )
+            )
+            if (!badge.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(badge, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = item.vodName,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        val sub = item.vodArea.ifBlank { item.vodYear }.ifBlank { item.vodRemarks }
+        if (sub.isNotBlank()) {
+            Text(
+                text = sub,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
