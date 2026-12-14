@@ -235,6 +235,11 @@ class MainActivity : ComponentActivity() {
                                 vodName = wtVodName,
                                 onBack = { navController.popBackStack() },
                                 onCreateRoom = { navController.navigate("watchTogether/create?vodId=$wtVodId&vodName=${Uri.encode(wtVodName)}") },
+                                onRoomCreated = { roomId, roomName, password, vodId, vodName, playUrl, episodeIndex ->
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("room_password", password)
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("room_play_url", playUrl)
+                                    navController.navigate("watchTogether/room/$roomId?roomName=${Uri.encode(roomName)}&vodId=$vodId&vodName=${Uri.encode(vodName)}&episodeIndex=$episodeIndex")
+                                },
                                 onJoinRoom = { roomId, roomName, password, vodId, vodName, playUrl, episodeIndex ->
                                     navController.currentBackStackEntry?.savedStateHandle?.set("room_password", password)
                                     navController.currentBackStackEntry?.savedStateHandle?.set("room_play_url", playUrl)

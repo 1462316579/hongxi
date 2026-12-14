@@ -49,7 +49,8 @@ fun WatchTogetherScreen(
     vodId: Int = 0,
     vodName: String = "",
     onBack: () -> Unit,
-    onCreateRoom: () -> Unit,
+    onCreateRoom: () -> Unit = {},
+    onRoomCreated: (roomId: Int, roomName: String, password: String, vodId: Int, vodName: String, playUrl: String, episodeIndex: Int) -> Unit = { _, _, _, _, _, _, _ -> },
     onJoinRoom: (roomId: Int, roomName: String, password: String, vodId: Int, vodName: String, playUrl: String, episodeIndex: Int) -> Unit,
 ) {
     val repo = remember { WatchTogetherRepository() }
@@ -63,6 +64,10 @@ fun WatchTogetherScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var passwordRoom by remember { mutableStateOf<WatchRoomItem?>(null) }
     var passwordInput by remember { mutableStateOf("") }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var createName by remember { mutableStateOf("") }
+    var createPassword by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
 
     fun load() {
         scope.launch {
@@ -129,7 +134,18 @@ fun WatchTogetherScreen(
                     IconButton(onClick = { load() }) {
                         AppIcon("refresh_rounded", contentDescription = "刷新")
                     }
-                    IconButton(onClick = onCreateRoom) {
+                    IconButton(onClick = {
+                        val user = com.example.myandroidapp.data.session.SessionManager.user
+                        if (user == null) {
+                            message = "请先登录后再使用一起看"
+                        } else if (vodId > 0) {
+                            createName = "${user.displayName}的一起看"
+                            createPassword = ""
+                            showCreateDialog = true
+                        } else {
+                            onCreateRoom()
+                        }
+                    }) {
                         AppIcon("add_rounded", contentDescription = "创建房间")
                     }
                 }
@@ -214,6 +230,80 @@ fun WatchTogetherScreen(
                 }
             }
         }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!creating) showCreateDialog = false },
+            title = { Text("创建一起看房间") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = createName,
+                        onValueChange = { createName = it },
+                        singleLine = true,
+                        label = { Text("房间名称") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = createPassword,
+                        onValueChange = { createPassword = it },
+                        singleLine = true,
+                        label = { Text("房间密码（可选）") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !creating, onClick = {
+                    val name = createName.trim()
+                    if (name.isEmpty()) { message = "请输入房间名称"; return@TextButton }
+                    val user = com.example.myandroidapp.data.session.SessionManager.user
+                    if (user == null) { message = "请先登录后再使用一起看"; return@TextButton }
+                    if (vodId <= 0) { message = "请先在视频详情页选择影片后创建一起看房间"; return@TextButton }
+                    creating = true
+                    message = null
+                    scope.launch {
+                        runCatching {
+                            repo.createRoom(
+                                roomName = name,
+                                vodId = vodId,
+                                vodName = vodName.ifBlank { "视频" },
+                                userName = user.displayName,
+                                playUrl = "",
+                                episodeIndex = 0,
+                                password = createPassword,
+                            )
+                        }.onSuccess { res ->
+                            creating = false
+                            val r = res.getAsJsonObject("room") ?: com.google.gson.JsonObject()
+                            val roomId = runCatching { (r.get("room_id") ?: res.get("room_id"))?.asInt ?: 0 }.getOrDefault(0)
+                            if (roomId <= 0) {
+                                message = res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: "创建失败"
+                                return@onSuccess
+                            }
+                            showCreateDialog = false
+                            onRoomCreated(
+                                roomId,
+                                (r.get("room_name")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { name } ?: name),
+                                createPassword,
+                                (r.get("vod_id")?.takeIf { !it.isJsonNull }?.asInt ?: vodId),
+                                (r.get("vod_name")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { vodName } ?: vodName),
+                                res.get("play_url")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
+                                (r.get("episode_index")?.takeIf { !it.isJsonNull }?.asInt ?: 0)
+                            )
+                        }.onFailure { e ->
+                            creating = false
+                            message = e.message ?: "创建失败"
+                        }
+                    }
+                }) { Text(if (creating) "创建中..." else "创建") }
+            },
+            dismissButton = {
+                TextButton(enabled = !creating, onClick = { showCreateDialog = false }) { Text("取消") }
+            }
+        )
     }
 
     // 简单密码弹窗（当前接口若需要密码会报错，用户可重试时输入）
