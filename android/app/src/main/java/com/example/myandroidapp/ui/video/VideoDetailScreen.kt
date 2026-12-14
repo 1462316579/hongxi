@@ -684,8 +684,9 @@ fun VideoDetailScreen(
                                     }
                                     Text(subLine, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color(0xFF6B7280))
                                     Spacer(Modifier.height(6.dp))
+                                    val hitsText = if (detail!!.vodHits > 0) "${detail!!.vodHits} 人在看" else null
                                     Text(
-                                        listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, "热门播放中").joinToString(" · "),
+                                        hitsText ?: listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, "精彩内容持续更新").joinToString(" · "),
                                         fontSize = 12.sp,
                                         color = Color(0xFF9CA3AF),
                                         maxLines = 1,

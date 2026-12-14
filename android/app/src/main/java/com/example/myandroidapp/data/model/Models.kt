@@ -76,6 +76,10 @@ data class VideoDetail(
     @SerializedName("vod_director") val vodDirector: String = "",
     @SerializedName("vod_content") val vodContent: String = "",
     @SerializedName("vod_blurb") val vodBlurb: String = "",
+    @SerializedName("vod_hits") val vodHits: Int = 0,
+    @SerializedName("vod_hits_day") val vodHitsDay: Int = 0,
+    @SerializedName("vod_hits_week") val vodHitsWeek: Int = 0,
+    @SerializedName("vod_hits_month") val vodHitsMonth: Int = 0,
     @SerializedName("play_list") val playList: List<PlaySource> = emptyList(),
 )
 
