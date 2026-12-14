@@ -87,9 +87,13 @@ fun VideoDetailScreen(
     var danmakuInput by remember { mutableStateOf("") }
     val danmakus = remember { mutableStateListOf<String>() }
     var danmakuOpacity by remember { mutableFloatStateOf(0.9f) }
-    var danmakuFontSize by remember { mutableFloatStateOf(14f) }
-    var danmakuSpeed by remember { mutableFloatStateOf(1f) } // 0.5 slow .. 2 fast
-    var showDanmakuSettings by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
+    var danmakuFontSize by remember { mutableFloatStateOf(18f) }
+    var danmakuSpeed by remember { mutableFloatStateOf(1f) } // multiplier
+    var danmakuStroke by remember { mutableFloatStateOf(1.0f) }
+    var danmakuArea by remember { mutableFloatStateOf(1.0f) } // 0.25/0.5/0.75/1.0
+    var danmakuMassive by remember { mutableStateOf(false) }
+    var showDanmakuSettings by remember { mutableStateOf(false) }
+    var showDanmakuSettingsSheet by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -104,6 +108,7 @@ fun VideoDetailScreen(
     var reviewPage by remember { mutableIntStateOf(1) }
     var commentHasMore by remember { mutableStateOf(false) }
     var reviewHasMore by remember { mutableStateOf(false) }
+    var commentSort by remember { mutableStateOf("最新") }
     var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var reviewInput by remember { mutableStateOf("") }
     var reviewScore by remember { mutableFloatStateOf(8f) }
@@ -143,7 +148,8 @@ fun VideoDetailScreen(
                         else -> com.google.gson.JsonArray()
                     }
                     val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
-                    comments = if (reset) mapped else (comments + mapped)
+                    val merged = if (reset) mapped else (comments + mapped)
+                    comments = if (commentSort == "最热") merged.sortedByDescending { it.get("comment_up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: it.get("up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: 0 } else merged
                     commentPage = pageToLoad
                     commentHasMore = mapped.size >= 30
                 }
@@ -368,15 +374,17 @@ fun VideoDetailScreen(
 
                         if (danmakuEnabled && danmakus.isNotEmpty()) {
                             val transition = rememberInfiniteTransition(label = "danmaku")
+                            val maxLanes = ((5 * danmakuArea).toInt()).coerceAtLeast(1)
+                            val visibleCount = if (danmakuMassive) 20 else 12
                             Box(Modifier.fillMaxSize().padding(top = 42.dp, bottom = 58.dp)) {
-                                danmakus.take(12).forEachIndexed { i, text ->
-                                    val lane = i % 5
+                                danmakus.take(visibleCount).forEachIndexed { i, text ->
+                                    val lane = i % maxLanes
                                     val base = (9000 / danmakuSpeed.coerceIn(0.5f, 2f)).toInt()
                                     val x by transition.animateFloat(
                                         initialValue = 1.1f,
                                         targetValue = -1.4f,
                                         animationSpec = infiniteRepeatable(
-                                            animation = tween(durationMillis = (base + i * 350).coerceIn(3500, 14000), easing = LinearEasing),
+                                            animation = tween(durationMillis = (base + i * 350).coerceIn(3000, 16000), easing = LinearEasing),
                                             repeatMode = RepeatMode.Restart
                                         ),
                                         label = "dm$i"
@@ -486,7 +494,7 @@ fun VideoDetailScreen(
                                         android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
                                     }, label = { Text("倍速 ${playbackSpeed}x") })
                                     AssistChip(onClick = { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }, label = { Text(if (danmakuEnabled) "弹幕开" else "弹幕关") })
-                                    AssistChip(onClick = { showDanmakuSettings = !showDanmakuSettings }, label = { Text("弹幕设置") })
+                                    AssistChip(onClick = { showDanmakuSettingsSheet = true }, label = { Text("弹幕设置") })
                                 }
                                 if (danmakuEnabled) {
                                     Spacer(Modifier.height(8.dp))
@@ -734,6 +742,39 @@ fun VideoDetailScreen(
                                 Text("全部评论", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Spacer(Modifier.width(6.dp))
                                 Text("${comments.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.weight(1f))
+                                listOf("最新", "最热").forEach { opt ->
+                                    val sel = commentSort == opt
+                                    Text(
+                                        opt,
+                                        fontSize = 13.sp,
+                                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                        modifier = Modifier.clickable {
+                                            if (commentSort != opt) {
+                                                commentSort = opt
+                                                // 重新加载以应用排序（最热本地排序）
+                                                scope.launch {
+                                                    commentPage = 1; commentHasMore = false; commentsLoading = true
+                                                    runCatching { api.getComments(vodId = vodId, mid = 1, page = 1, limit = 30) }
+                                                        .onSuccess { res ->
+                                                            val list = when {
+                                                                res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                                                                res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                                                                res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                                                                else -> com.google.gson.JsonArray()
+                                                            }
+                                                            val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                                                            comments = if (opt == "最热") mapped.sortedByDescending { it.get("comment_up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: it.get("up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: 0 } else mapped
+                                                            commentPage = 1
+                                                            commentHasMore = mapped.size >= 30
+                                                        }
+                                                    commentsLoading = false
+                                                }
+                                            }
+                                        }.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                         item {
@@ -847,6 +888,58 @@ fun VideoDetailScreen(
                 }
                     }
                 }
+            }
+        }
+    }
+
+    if (showDanmakuSettingsSheet) {
+        ModalBottomSheet(onDismissRequest = { showDanmakuSettingsSheet = false }) {
+            val areaLabels = listOf("1/4" to 0.25f, "半屏" to 0.5f, "3/4" to 0.75f, "全屏" to 1f)
+            val sizeLabels = listOf(16f, 18f, 20f, 22f, 24f)
+            val strokeLabels = listOf("纤细" to 0.8f, "适中" to 1.0f, "粗体" to 1.5f)
+            val speedLabels = listOf("极慢" to 0.6f, "较慢" to 0.8f, "适中" to 1.0f, "较快" to 1.3f, "极快" to 1.6f)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("弹幕设置", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("关闭", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { showDanmakuSettingsSheet = false })
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("显示区域", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    areaLabels.forEach { (label, v) ->
+                        FilterChip(selected = kotlin.math.abs(danmakuArea - v) < 0.01f, onClick = { danmakuArea = v }, label = { Text(label) })
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("不透明度 ${(danmakuOpacity * 100).toInt()}%", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(value = danmakuOpacity, onValueChange = { danmakuOpacity = it }, valueRange = 0.2f..1f)
+                Text("字号 ${danmakuFontSize.toInt()}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sizeLabels.forEach { v ->
+                        FilterChip(selected = kotlin.math.abs(danmakuFontSize - v) < 0.1f, onClick = { danmakuFontSize = v }, label = { Text(v.toInt().toString()) })
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("描边", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    strokeLabels.forEach { (label, v) ->
+                        FilterChip(selected = kotlin.math.abs(danmakuStroke - v) < 0.01f, onClick = { danmakuStroke = v }, label = { Text(label) })
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("速度", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    speedLabels.forEach { (label, v) ->
+                        FilterChip(selected = kotlin.math.abs(danmakuSpeed - v) < 0.01f, onClick = { danmakuSpeed = v }, label = { Text(label) })
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("海量弹幕", modifier = Modifier.weight(1f))
+                    Switch(checked = danmakuMassive, onCheckedChange = { danmakuMassive = it })
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
