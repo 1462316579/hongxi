@@ -1,17 +1,19 @@
 package com.example.myandroidapp.ui.home
 
-import com.example.myandroidapp.ui.icon.AppIcon
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -20,12 +22,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoItem
+import com.example.myandroidapp.ui.icon.AppIcon
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
     val scope = rememberCoroutineScope()
@@ -33,6 +35,7 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<Map<String, List<VideoItem>>>(emptyMap()) }
+    var reloadKey by remember { mutableIntStateOf(0) }
 
     val today = remember { LocalDate.now() }
     val isSunday = today.dayOfWeek.value == 7
@@ -58,8 +61,9 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
         return arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadKey) {
         scope.launch {
+            loading = true; error = null
             runCatching { ApiClient.api.getSchedule(weekOffset = weekOffset) }
                 .onSuccess { res ->
                     val scheduleObj = when {
@@ -68,14 +72,12 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
                         else -> res
                     }
                     val map = mutableMapOf<String, List<VideoItem>>()
-                    // support both numeric and named keys
                     val nameKeys = mapOf("mon" to "1", "tue" to "2", "wed" to "3", "thu" to "4", "fri" to "5", "sat" to "6", "sun" to "7")
                     for ((k, v) in scheduleObj.entrySet()) {
                         val nk = nameKeys[k.lowercase()] ?: k
                         if (v.isJsonArray) map[nk] = parseList(v.asJsonArray)
                         else if (v.isJsonObject) map[nk] = parseList(v.asJsonObject)
                     }
-                    // also allow top-level day keys
                     for ((k, v) in res.entrySet()) {
                         val nk = nameKeys[k.lowercase()] ?: k
                         if (nk in keys && v.isJsonArray) map[nk] = parseList(v.asJsonArray)
@@ -89,41 +91,105 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
     val selectedKey = keys[selectedTab]
     val items = data[selectedKey].orEmpty()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("更新排期", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }
-            )
-        }
-    ) { inner ->
+    Scaffold(containerColor = Color.Transparent) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
-            ScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                edgePadding = 12.dp,
-                containerColor = MaterialTheme.colorScheme.background,
-                divider = {}
+            // 顶部栏
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.size(40.dp).border(1.dp, Color(0xFFE5E7EB), CircleShape)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon("arrow_back_rounded", contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface, size = 20.sp)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Text("更新排期", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            }
+
+            // 日期选择器
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 labels.forEachIndexed { i, label ->
                     val d = dates[i]
                     val selected = selectedTab == i
-                    Tab(
-                        selected = selected,
-                        onClick = { selectedTab = i },
-                        text = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                                Text("${d.monthValue}-${d.dayOfMonth}", fontSize = 11.sp, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { selectedTab = i }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (selected) Color(0xFF2F7DF6) else Color(0xFF8A8F98)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "${d.monthValue}/${d.dayOfMonth}",
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (selected) Color(0xFF2F7DF6) else Color(0xFF8A8F98)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier
+                                .width(28.dp)
+                                .height(3.dp)
+                                .background(if (selected) Color(0xFF2F7DF6) else Color.Transparent, RoundedCornerShape(2.dp))
+                        )
+                    }
                 }
             }
 
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null && data.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
-                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("当天暂无排期", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                error != null && data.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error ?: "加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { reloadKey++ }) { Text("重试") }
+                    }
+                }
+                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier = Modifier.padding(top = 120.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .background(Color.White.copy(alpha = 0.35f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(84.dp)
+                                    .background(Color.White.copy(alpha = 0.55f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AppIcon("calendar_month", contentDescription = null, tint = Color(0xFFB8C2CC), size = 44.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text("当日暂无更新", fontSize = 15.sp, color = Color(0xFF9AA0A6))
+                    }
+                }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -131,26 +197,28 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
                 ) {
                     items(items, key = { it.vodId }) { item ->
                         Surface(
-                            tonalElevation = 1.dp,
-                            shape = RoundedCornerShape(12.dp),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                             modifier = Modifier.fillMaxWidth().clickable { if (item.vodId > 0) onOpenVideo(item.vodId) }
                         ) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
                                     model = ApiClient.resolveUrl(item.vodPic),
                                     contentDescription = item.vodName,
-                                    modifier = Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(8.dp)),
+                                    modifier = Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(10.dp)),
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.vodName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(item.vodName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(item.vodRemarks.ifBlank { "更新中" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(item.vodRemarks.ifBlank { "更新中" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF2F7DF6))
                                     Spacer(Modifier.height(2.dp))
                                     Text(listOfNotNull(item.vodArea.takeIf { it.isNotBlank() }, item.vodYear.takeIf { it.isNotBlank() }).joinToString(" / "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                AppIcon("play_arrow_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2F7DF6))
                             }
                         }
                     }
