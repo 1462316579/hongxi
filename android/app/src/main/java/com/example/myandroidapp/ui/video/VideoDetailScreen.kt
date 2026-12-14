@@ -74,9 +74,11 @@ fun VideoDetailScreen(
     var buffering by remember { mutableStateOf(false) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var isFav by remember { mutableStateOf(false) }
+    var isLiked by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var showSourceSheet by remember { mutableStateOf(false) }
     var showEpisodeSheet by remember { mutableStateOf(false) }
+    var showBlurbSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var resolvedPlayUrl by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
@@ -525,59 +527,101 @@ fun VideoDetailScreen(
                             }
                         }
                 item {
+                    // 视频信息卡（对齐 vedios_content.dart：海报+标题/详情+标签+操作按钮，同一卡片）
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         tonalElevation = 1.dp,
                         shadowElevation = 1.dp
                     ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.width(8.dp))
-                            Text("详情 >", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.clickable { tab = 0 })
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (detail!!.vodRemarks.isNotBlank()) {
-                                Box(Modifier.background(Color(0xFFEAF7F1), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                                    Text(detail!!.vodRemarks, fontSize = 11.sp, color = Color(0xFF2FA36B), fontWeight = FontWeight.Medium)
+                        Column(Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                coil.compose.AsyncImage(
+                                    model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(detail!!.vodPic),
+                                    contentDescription = detail!!.vodName,
+                                    modifier = Modifier.width(96.dp).height(136.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Text(
+                                            detail!!.vodName,
+                                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 25.sp),
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Row(
+                                            modifier = Modifier.clickable { showBlurbSheet = true },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("详情", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                            AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (detail!!.vodRemarks.isNotBlank()) {
+                                            Box(Modifier.background(Color(0xFFEAF7F1), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                                Text(detail!!.vodRemarks, fontSize = 11.sp, color = Color(0xFF2FA36B), fontWeight = FontWeight.Medium)
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        val meta = listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                        if (meta.isNotBlank()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    val subLine = when {
+                                        detail!!.vodActor.isNotBlank() -> detail!!.vodActor
+                                        detail!!.vodContent.isNotBlank() -> detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim()
+                                        detail!!.vodYear.isNotBlank() -> detail!!.vodYear
+                                        else -> "精彩内容持续更新"
+                                    }
+                                    Text(subLine, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (avgScore.isNotBlank()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(verticalAlignment = Alignment.Bottom) {
+                                            Text(avgScore, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("分", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
-                                Spacer(Modifier.width(8.dp))
                             }
-                            val meta = listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }).joinToString(" · ")
-                            if (meta.isNotBlank()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            if (avgScore.isNotBlank()) {
-                                Spacer(Modifier.weight(1f))
-                                Text(avgScore, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Spacer(Modifier.width(4.dp))
-                                Text("分", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            }
-                        }
-                        if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
-                        Spacer(Modifier.height(18.dp))
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            ActionIcon("swap_horiz_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
-                            ActionIcon(
-                                if (isFav) "favorite_rounded" else "favorite_border",
-                                if (isFav) "已收藏" else "收藏",
-                                onClick = {
-                                    scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }
-                                },
-                                iconTint = if (isFav) Color(0xFFF59E0B) else Color(0xFF374151),
-                                bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
-                                modifier = Modifier.weight(1f)
-                            )
-                            ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
-                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
-                            ActionIcon("share_rounded", "分享", onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
-                                context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                            }, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.height(18.dp))
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                ActionIcon("swap_horiz_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
+                                ActionIcon(
+                                    if (isLiked) "favorite_rounded" else "favorite_border",
+                                    if (isLiked) "已赞" else "点赞",
+                                    onClick = { isLiked = !isLiked },
+                                    iconTint = if (isLiked) Color(0xFFEF4444) else Color(0xFF374151),
+                                    bgColor = if (isLiked) Color(0xFFFEECEC) else Color(0xFFF3F5F8),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ActionIcon(
+                                    if (isFav) "star_rounded" else "star_outline",
+                                    if (isFav) "已收藏" else "收藏",
+                                    onClick = {
+                                        scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }
+                                    },
+                                    iconTint = if (isFav) Color(0xFFF59E0B) else Color(0xFF374151),
+                                    bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
+                                ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
+                                ActionIcon("share_rounded", "分享", onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
+                                    context.startActivity(Intent.createChooser(shareIntent, "分享"))
+                                }, modifier = Modifier.weight(1f))
+                            }
                         }
-                    }
                     }
                 }
 
@@ -614,6 +658,53 @@ fun VideoDetailScreen(
                     0 -> {
                         item {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                // 播放源卡片
+                                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                                                AppIcon("play_circle_outline", contentDescription = null, tint = Color(0xFF2FA36B), size = 16.sp)
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("播放源", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            itemsIndexed(sources) { idx, s ->
+                                                val selected = idx == sourceIndex
+                                                Box(modifier = Modifier.clickable { if (!selected) { sourceIndex = idx; episodeIndex = 0 } }) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .padding(top = 6.dp, end = 6.dp)
+                                                            .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                            .then(if (selected) Modifier.border(1.dp, Color(0xFF2FA36B), RoundedCornerShape(10.dp)) else Modifier)
+                                                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                                                    ) {
+                                                        Text(
+                                                            s.displayName,
+                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF4B5563),
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontSize = 13.sp
+                                                        )
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .background(if (selected) Color(0xFF2FA36B) else Color(0xFFE5E7EB), RoundedCornerShape(4.dp))
+                                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    ) {
+                                                        Text("${s.episodes.size}", fontSize = 9.sp, color = if (selected) Color.White else Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
@@ -636,30 +727,31 @@ fun VideoDetailScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                        .then(if (selected) Modifier.border(1.dp, Color(0xFF2FA36B), RoundedCornerShape(10.dp)) else Modifier)
                                                         .clickable { episodeIndex = idx }
                                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(
-                                                        ep.name.ifBlank { "第${idx + 1}集" },
-                                                        color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                        fontSize = 13.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        if (selected) {
+                                                            AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                                            Spacer(Modifier.width(4.dp))
+                                                        }
+                                                        Text(
+                                                            ep.name.ifBlank { "第${idx + 1}集" },
+                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontSize = 13.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
 
-                                if (detail!!.vodContent.isNotBlank()) {
-                                    Spacer(Modifier.height(16.dp))
-                                    Text("简介", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp)
-                                }
                             }
                         }
                         if (recommendItems.isNotEmpty()) {
@@ -670,7 +762,7 @@ fun VideoDetailScreen(
                                             AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        Text("猜你喜欢", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                        Text("相关推荐", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         items(recommendItems, key = { "rec-${it.vodId}" }) { rec ->
@@ -1030,6 +1122,28 @@ fun VideoDetailScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) { Text("下载当前播放（已解析）") }
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showBlurbSheet && detail != null) {
+        ModalBottomSheet(onDismissRequest = { showBlurbSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("详情", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    AppIcon("close", contentDescription = "关闭", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { showBlurbSheet = false })
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(detail!!.vodName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(8.dp))
+                val meta = listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" / ")
+                if (meta.isNotBlank()) Text(meta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text("演员：${detail!!.vodActor}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 20.sp) }
+                if (detail!!.vodDirector.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text("导演：${detail!!.vodDirector}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Spacer(Modifier.height(10.dp))
+                val content = detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim()
+                Text(content.ifBlank { "暂无详情" }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 22.sp)
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
