@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -46,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -383,12 +387,24 @@ private fun DramaEpisodePlayerPage(
 
     DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
 
+    var isPlaying by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isActive) {
+        while (isActive) {
+            isPlaying = exoPlayer.isPlaying
+            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            durationMs = exoPlayer.duration.coerceAtLeast(0L)
+            kotlinx.coroutines.delay(500)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
-                    useController = true
+                    useController = false
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -411,6 +427,15 @@ private fun DramaEpisodePlayerPage(
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color.White)
         }
 
+        if (!isPlaying && !buffering && error == null && isActive) {
+            IconButton(
+                onClick = { exoPlayer.play() },
+                modifier = Modifier.align(Alignment.Center).size(64.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape)
+            ) {
+                AppIcon("play_arrow_rounded", contentDescription = "播放", tint = Color.White, size = 36.sp)
+            }
+        }
+
         if (error != null) {
             Column(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -422,7 +447,7 @@ private fun DramaEpisodePlayerPage(
             }
         }
 
-        // 顶部当前集名 + 全屏
+        // 顶部当前集名 + 操作
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -439,6 +464,17 @@ private fun DramaEpisodePlayerPage(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            Text(
+                text = "${selectedSpeed}x",
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.clickable {
+                    val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                    val next = speeds.firstOrNull { it > selectedSpeed + 0.01f } ?: 1.0f
+                    selectedSpeed = next
+                    exoPlayer.setPlaybackSpeed(next)
+                }.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
             IconButton(onClick = {
                 if (resolvedUrl.isNotBlank()) {
                     DownloadManager.enqueue(context, "$title-$episodeName", resolvedUrl)
@@ -454,6 +490,18 @@ private fun DramaEpisodePlayerPage(
                     name = if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded",
                     contentDescription = "全屏",
                     tint = Color.White
+                )
+            }
+        }
+
+        // 底部进度条
+        if (durationMs > 0) {
+            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                LinearProgressIndicator(
+                    progress = { (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.White.copy(alpha = 0.2f),
                 )
             }
         }
