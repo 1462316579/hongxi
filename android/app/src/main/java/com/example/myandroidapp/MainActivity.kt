@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         SessionManager.init(applicationContext)
         ThemeStore.init(applicationContext)
         enableEdgeToEdge()
+        window.setBackgroundDrawableResource(android.R.color.transparent)
         setContent {
             val themeMode = ThemeStore.modePref
             val dark = when (themeMode) {
@@ -157,7 +158,15 @@ class MainActivity : ComponentActivity() {
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    if (dark) listOf(Color(0xFF0B1220), Color(0xFF151C31), Color(0xFF1C1428))
+                                    else listOf(Color(0xFFEAF7FF), Color(0xFFF7F3FF), Color(0xFFFFF6EA))
+                                )
+                            )
                     ) {
                         composable("drama") {
                             DramaScreen(
