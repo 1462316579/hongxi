@@ -498,6 +498,7 @@ fun VideoDetailScreen(
                         }
                     }
                 }
+                if (!isFullscreen) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -813,6 +814,7 @@ fun VideoDetailScreen(
                         }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
+                }
                 }
             }
         }
