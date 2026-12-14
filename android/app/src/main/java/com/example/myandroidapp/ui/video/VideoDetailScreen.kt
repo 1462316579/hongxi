@@ -448,8 +448,17 @@ fun VideoDetailScreen(
                                     modifier = Modifier.padding(end = 16.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).clickable { isLocked = false }.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
+                        } else if (!showPlayerControls && playError == null && !buffering) {
+                            val dur = playerDur.coerceAtLeast(0L)
+                            val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
+                            LinearProgressIndicator(
+                                progress = { if (dur > 0) pos.toFloat() / dur.toFloat() else 0f },
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
+                                color = Color(0xFF2FA36B),
+                                trackColor = Color.White.copy(alpha = 0.18f),
+                            )
                         } else if (showPlayerControls) {
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
                             // 顶部渐变 + 返回/分享
                             Box(
                                 Modifier
@@ -481,29 +490,29 @@ fun VideoDetailScreen(
                             }
 
                             // 底部控制
-                            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))).padding(horizontal = 10.dp, vertical = 6.dp)) {
                                 val dur = playerDur.coerceAtLeast(0L)
                                 val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
-                                Slider(
-                                    value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
-                                    onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF2FA36B), inactiveTrackColor = Color.White.copy(alpha = 0.35f))
-                                )
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(32.dp)) {
-                                        AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 22.sp)
+                                    IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(34.dp)) {
+                                        AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 24.sp)
                                     }
                                     Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
                                     Spacer(Modifier.width(8.dp))
+                                    Slider(
+                                        value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
+                                        onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
+                                        modifier = Modifier.weight(1f).height(24.dp),
+                                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF2FA36B), inactiveTrackColor = Color.White.copy(alpha = 0.35f))
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
                                     Text("${playbackSpeed}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
                                         val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
                                         val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
                                         playbackSpeed = next
                                         exoPlayer.setPlaybackSpeed(next)
-                                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                                    }.padding(horizontal = 8.dp, vertical = 4.dp))
                                     Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 6.dp, vertical = 4.dp))
                                     IconButton(onClick = { isFullscreen = !isFullscreen }, modifier = Modifier.size(32.dp)) {
                                         AppIcon(if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded", contentDescription = if (isFullscreen) "退出全屏" else "全屏", tint = Color.White, size = 20.sp)
