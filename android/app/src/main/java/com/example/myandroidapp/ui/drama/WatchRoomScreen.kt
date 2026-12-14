@@ -366,7 +366,7 @@ fun WatchRoomScreen(
             .background(Color(0xFF101010))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -374,10 +374,17 @@ fun WatchRoomScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(roomName.ifBlank { "一起看房间" }, color = Color.White, fontWeight = FontWeight.Bold)
+                val sub = buildList {
+                    if (vodName.isNotBlank()) add(vodName)
+                    add(status)
+                    add("在线 $onlineCount 人")
+                    if (isHost) add("房主")
+                }.joinToString(" · ")
                 Text(
-                    "$status · 在线 $onlineCount 人${if (isHost) " · 房主" else ""}",
-                    color = Color.White.copy(alpha = 0.75f),
-                    style = MaterialTheme.typography.bodySmall
+                    sub,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1
                 )
             }
             Button(onClick = { reconnectAttempts = 0; reconnectNonce++; status = "重连中..." }) { Text("重连") }
@@ -422,12 +429,36 @@ fun WatchRoomScreen(
             ) {
                 items(messages.size) { idx ->
                     val msg = messages[idx]
-                    val prefix = if (msg.system) "[系统]" else msg.user
-                    Text(
-                        "$prefix：${msg.text}",
-                        color = if (msg.system) Color(0xFF9FD3FF) else Color.White.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    val bg = when {
+                        msg.system -> Color(0xFF203040)
+                        msg.mine -> Color(0xFF2F6B4F)
+                        else -> Color(0xFF2A2A2A)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (msg.mine) Arrangement.End else Arrangement.Start
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(0.86f)
+                                .background(bg, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            if (!msg.system) {
+                                Text(
+                                    msg.user.ifBlank { "用户" },
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Spacer(Modifier.height(2.dp))
+                            }
+                            Text(
+                                if (msg.system) msg.text else msg.text,
+                                color = if (msg.system) Color(0xFF9FD3FF) else Color.White.copy(alpha = 0.95f),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                 }
             }
             LaunchedEffect(messages.size) {
