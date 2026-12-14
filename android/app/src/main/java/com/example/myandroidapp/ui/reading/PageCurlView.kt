@@ -321,11 +321,11 @@ class PageCurlView @JvmOverloads constructor(
         val bottom = max(bezierStart1.y, max(bezierStart2.y, touch.y)) + shadowW
         val shader = if (dragFromRight) {
             LinearGradient(right, bottom, left, top,
-                intArrayOf(Color.argb(60, 0, 0, 0), Color.TRANSPARENT),
+                intArrayOf(Color.argb(80, 0, 0, 0), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP)
         } else {
             LinearGradient(left, bottom, right, top,
-                intArrayOf(Color.argb(60, 0, 0, 0), Color.TRANSPARENT),
+                intArrayOf(Color.argb(80, 0, 0, 0), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP)
         }
         foldShadowPaint.shader = shader
@@ -351,7 +351,7 @@ class PageCurlView @JvmOverloads constructor(
         val toTouchX = touch.x - midFx
         val toTouchY = touch.y - midFy
         val sign = if (nx * toTouchX + ny * toTouchY > 0) -1f else 1f
-        val colors = intArrayOf(Color.TRANSPARENT, Color.argb(55, 0, 0, 0), Color.argb(15, 0, 0, 0))
+        val colors = intArrayOf(Color.TRANSPARENT, Color.argb(70, 0, 0, 0), Color.argb(20, 0, 0, 0))
         val shader = LinearGradient(
             midFx, midFy,
             midFx + nx * shadowWidth * sign, midFy + ny * shadowWidth * sign,
