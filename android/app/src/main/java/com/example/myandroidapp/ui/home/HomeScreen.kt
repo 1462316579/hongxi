@@ -466,6 +466,19 @@ fun HomeScreen(
             }
         }
 
+        // 视频页面右下角「一起看」入口（小按钮）
+        Surface(
+            onClick = onOpenWatchTogether,
+            shape = CircleShape,
+            color = Color(0xFFFF6A88),
+            shadowElevation = 6.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 20.dp).size(52.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                AppIcon("group_rounded", contentDescription = "一起看", tint = Color.White, size = 18.sp)
+                Text("一起看", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
