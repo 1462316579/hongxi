@@ -354,9 +354,11 @@ private fun SearchPill(
     onClearSearch: () -> Unit,
     dark: Boolean,
 ) {
-    val bg = if (dark) Color.Black.copy(alpha = 0.35f) else Color(0xFFF2F3F5)
-    val fg = if (dark) Color.White else Color(0xFF333333)
-    val hint = if (dark) Color.White.copy(alpha = 0.45f) else Color(0xFF999999)
+    // 对齐 maccms10-app: dark模式下白色半透明，浅色模式#F2F3F5
+    val bg = if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFFF2F3F5)
+    val fg = MaterialTheme.colorScheme.onSurface
+    val hint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+    val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
 
     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (searching) {
@@ -366,7 +368,7 @@ private fun SearchPill(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 singleLine = true,
                 placeholder = { Text("搜索短剧", color = hint, fontSize = 14.sp) },
-                leadingIcon = { AppIcon("search_rounded", contentDescription = null, tint = hint) },
+                leadingIcon = { AppIcon("search_rounded", contentDescription = null, tint = iconTint) },
                 trailingIcon = {
                     Row {
                         if (query.isNotBlank()) {
@@ -398,7 +400,7 @@ private fun SearchPill(
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppIcon("search_rounded", contentDescription = null, tint = hint, modifier = Modifier.size(20.dp))
+                AppIcon("search_rounded", contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (query.isBlank()) "搜索短剧" else query,
@@ -408,11 +410,6 @@ private fun SearchPill(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (query.isNotBlank()) {
-                    IconButton(onClick = onClearSearch, modifier = Modifier.size(32.dp)) {
-                        AppIcon("close_rounded", contentDescription = "清除", tint = hint, modifier = Modifier.size(18.dp))
-                    }
-                }
             }
         }
     }
@@ -481,6 +478,8 @@ private fun FilterPill(
 @Composable
 private fun DramaGridCard(item: VideoItem, onClick: () -> Unit) {
     val imageUrl = ApiClient.resolveUrl(item.vodPic)
+    val badge = item.vodRemarks.ifBlank { "HD" }
+    val score = item.vodScore.toFloatOrNull()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -489,9 +488,9 @@ private fun DramaGridCard(item: VideoItem, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.55f) // 与 maccms10-app 一致
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f))
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF16203A))
         ) {
             if (imageUrl.isNotBlank()) {
                 AsyncImage(
@@ -501,39 +500,80 @@ private fun DramaGridCard(item: VideoItem, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop,
                 )
             }
-            // 底部渐变
+            // 渐变遮罩（对齐 PosterCard）
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .align(Alignment.BottomCenter)
+                    .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                            colorStops = arrayOf(
+                                0.42f to Color.Transparent,
+                                0.68f to Color(0x0F000000),
+                                1f to Color(0xB3000000)
+                            )
                         )
                     )
             )
-            val badge = item.vodRemarks.ifBlank { item.vodScore.takeIf { it.isNotBlank() && it != "0" } ?: "" }
-            if (badge.isNotBlank()) {
+            // 左上角标记
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF3B82F6), size = 12.sp)
+                Spacer(Modifier.width(2.dp))
                 Text(
                     text = badge,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(6.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    color = Color.White,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
+            // 右上角评分
+            if (score != null && score > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xFFFFB84D), Color(0xFFFF7A9E))),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = String.format("%.1f", score),
+                        color = Color(0xFF2A1200),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            // 底部备注
+            Text(
+                text = item.vodRemarks.ifBlank { item.vodName },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = Color(0xFF1F2430),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+            )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = item.vodName.ifBlank { "未命名短剧" },
-            color = Color.White,
-            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            lineHeight = 15.sp
         )
     }
 }
