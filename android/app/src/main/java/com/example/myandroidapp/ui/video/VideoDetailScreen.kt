@@ -84,7 +84,11 @@ fun VideoDetailScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var danmakuEnabled by remember { mutableStateOf(false) }
     var danmakuInput by remember { mutableStateOf("") }
-    val danmakus = remember { mutableStateListOf<String>() } // 0详情 1评论 2剧评
+    val danmakus = remember { mutableStateListOf<String>() }
+    var danmakuOpacity by remember { mutableFloatStateOf(0.9f) }
+    var danmakuFontSize by remember { mutableFloatStateOf(14f) }
+    var danmakuSpeed by remember { mutableFloatStateOf(1f) } // 0.5 slow .. 2 fast
+    var showDanmakuSettings by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -363,26 +367,27 @@ fun VideoDetailScreen(
 
                         if (danmakuEnabled && danmakus.isNotEmpty()) {
                             val transition = rememberInfiniteTransition(label = "danmaku")
-                            Box(Modifier.fillMaxSize().padding(top = 36.dp, bottom = 52.dp)) {
-                                danmakus.take(6).forEachIndexed { i, text ->
+                            Box(Modifier.fillMaxSize().padding(top = 42.dp, bottom = 58.dp)) {
+                                danmakus.take(12).forEachIndexed { i, text ->
+                                    val lane = i % 5
+                                    val base = (9000 / danmakuSpeed.coerceIn(0.5f, 2f)).toInt()
                                     val x by transition.animateFloat(
-                                        initialValue = 1f,
-                                        targetValue = -1.2f,
+                                        initialValue = 1.1f,
+                                        targetValue = -1.4f,
                                         animationSpec = infiniteRepeatable(
-                                            animation = tween(durationMillis = 7000 + i * 800, easing = LinearEasing),
+                                            animation = tween(durationMillis = (base + i * 350).coerceIn(3500, 14000), easing = LinearEasing),
                                             repeatMode = RepeatMode.Restart
                                         ),
                                         label = "dm$i"
                                     )
                                     Text(
                                         text = text,
-                                        color = Color.White,
-                                        fontSize = 14.sp,
+                                        color = Color.White.copy(alpha = danmakuOpacity.coerceIn(0.2f, 1f)),
+                                        fontSize = danmakuFontSize.sp,
                                         modifier = Modifier
                                             .align(Alignment.TopStart)
-                                            .padding(top = (i * 26).dp)
-                                            .graphicsLayer { translationX = x * (size.width + 300f) }
-                                            .background(Color.Black.copy(alpha = 0.20f), RoundedCornerShape(4.dp))
+                                            .padding(top = (lane * (danmakuFontSize.toInt() + 12)).dp)
+                                            .graphicsLayer { translationX = x * (size.width + 360f) }
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -494,6 +499,17 @@ fun VideoDetailScreen(
                                     val t = danmakuInput.trim()
                                     if (t.isNotEmpty()) { danmakus.add(t); danmakuInput = "" }
                                 }, shape = RoundedCornerShape(10.dp)) { Text("发送") }
+                                Spacer(Modifier.width(6.dp))
+                                TextButton(onClick = { showDanmakuSettings = !showDanmakuSettings }) { Text("设置") }
+                            }
+                            if (showDanmakuSettings) {
+                                Spacer(Modifier.height(6.dp))
+                                Text("不透明度 ${(danmakuOpacity * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Slider(value = danmakuOpacity, onValueChange = { danmakuOpacity = it }, valueRange = 0.2f..1f)
+                                Text("字号 ${danmakuFontSize.toInt()}sp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Slider(value = danmakuFontSize, onValueChange = { danmakuFontSize = it }, valueRange = 12f..24f)
+                                Text("速度 ${String.format("%.1f", danmakuSpeed)}x", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Slider(value = danmakuSpeed, onValueChange = { danmakuSpeed = it }, valueRange = 0.5f..2f)
                             }
                         }
                     }
