@@ -74,6 +74,32 @@ fun HomeScreen(
         return arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
     }
 
+    fun parseBanners(obj: com.google.gson.JsonObject): List<VideoItem> {
+        val arr = when {
+            obj.has("data") && obj.get("data").isJsonArray -> obj.getAsJsonArray("data")
+            obj.has("list") && obj.get("list").isJsonArray -> obj.getAsJsonArray("list")
+            obj.has("data") && obj.get("data").isJsonObject && obj.getAsJsonObject("data").has("list") -> obj.getAsJsonObject("data").getAsJsonArray("list")
+            else -> {
+                // some backends return array-like payload directly wrapped
+                val maybe = obj.entrySet().firstOrNull { it.value.isJsonArray }?.value?.asJsonArray
+                maybe ?: com.google.gson.JsonArray()
+            }
+        }
+        return arr.mapNotNull { el ->
+            runCatching {
+                val o = el.asJsonObject
+                val id = o.get("vod_id")?.takeIf { !it.isJsonNull }?.asInt
+                    ?: o.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                val name = o.get("vod_name")?.takeIf { !it.isJsonNull }?.asString
+                    ?: o.get("name")?.takeIf { !it.isJsonNull }?.asString ?: "精选推荐"
+                val pic = listOf("image_url", "vod_pic", "pic", "image", "img", "vod_pic_slide")
+                    .firstNotNullOfOrNull { k -> o.get(k)?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() } }
+                    .orEmpty()
+                if (id <= 0 && pic.isBlank()) null else VideoItem(vodId = id, vodName = name, vodPic = pic)
+            }.getOrNull()
+        }.filter { it.vodPic.isNotBlank() || it.vodId > 0 }
+    }
+
     fun loadCategory(typeId: Int) {
         scope.launch {
             loading = true; error = null
@@ -86,7 +112,7 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { api.getTypes() }.onSuccess { categories = it.data.orEmpty().filter { c -> c.typeId > 0 } }
+        runCatching { api.getTypes(mid = 1) }.onSuccess { categories = it.data.orEmpty().filter { c -> c.typeId > 0 } }
         launch {
             runCatching { api.getModuleConfig() }.onSuccess { obj ->
                 val source = when {
@@ -122,8 +148,31 @@ fun HomeScreen(
             }
         }
         launch {
-            runCatching { api.getBanners(limit = 6) }.onSuccess { bannerRes ->
-                banners = parseList(bannerRes)
+            val bannerItems = runCatching { api.getBanners(limit = 6) }.map { parseBanners(it) }.getOrDefault(emptyList())
+            if (bannerItems.isNotEmpty()) {
+                banners = bannerItems
+            } else {
+                // 兜底：对齐 maccms10-app，从分类列表取推荐位(vod_level==9)
+                runCatching { api.getClassify(typeId = 0, page = 1, limit = 50) }.onSuccess { recRes ->
+                    val arr = when {
+                        recRes.has("data") && recRes.get("data").isJsonArray -> recRes.getAsJsonArray("data")
+                        recRes.has("list") && recRes.get("list").isJsonArray -> recRes.getAsJsonArray("list")
+                        recRes.has("data") && recRes.get("data").isJsonObject && recRes.getAsJsonObject("data").has("list") -> recRes.getAsJsonObject("data").getAsJsonArray("list")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    val fallback = arr.mapNotNull { el ->
+                        runCatching {
+                            val o = el.asJsonObject
+                            val level = o.get("vod_level")?.takeIf { !it.isJsonNull }?.asString?.toIntOrNull() ?: 0
+                            if (level != 9) return@runCatching null
+                            val id = o.get("vod_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                            val name = o.get("vod_name")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            val pic = listOf("vod_pic_slide", "vod_pic", "image_url", "pic").firstNotNullOfOrNull { k -> o.get(k)?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() } }.orEmpty()
+                            if (id <= 0) null else VideoItem(vodId = id, vodName = name, vodPic = pic)
+                        }.getOrNull()
+                    }.take(6)
+                    if (fallback.isNotEmpty()) banners = fallback
+                }
             }
         }
     }

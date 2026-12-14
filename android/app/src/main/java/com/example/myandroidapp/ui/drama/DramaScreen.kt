@@ -92,7 +92,7 @@ fun DramaScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (isFeedMode) Modifier.background(Color.Black) else Modifier.background(DramaGradient))
+            .then(if (isFeedMode) Modifier.background(Color.Black) else Modifier)
     ) {
         if (isFeedMode) {
             // 推荐模式：全屏短剧 Feed，顶部叠加搜索/分类
@@ -260,13 +260,13 @@ private fun CategoryModeContent(
             onSearchingChange = onSearchingChange,
             onSearch = onSearch,
             onClearSearch = onClearSearch,
-            dark = true,
+            dark = false,
         )
         CategoryTabs(
             categories = state.categories,
             selectedCategoryId = state.selectedCategoryId,
             onSelect = onSelectCategory,
-            dark = true,
+            dark = false,
         )
 
         // 扩展筛选（class + sort）- 仅选中具体分类时显示
@@ -284,7 +284,7 @@ private fun CategoryModeContent(
                             text = option,
                             selected = selected && option != "全部",
                             onClick = { onSelectClass(option) },
-                            dark = true,
+                            dark = false,
                         )
                     }
                 }
