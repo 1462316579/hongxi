@@ -672,7 +672,6 @@ fun VideoDetailScreen(
 
                             Spacer(Modifier.height(18.dp))
                             Row(modifier = Modifier.fillMaxWidth()) {
-                                ActionIcon("swap_horiz_rounded", "换源", onClick = { showSourceSheet = true }, modifier = Modifier.weight(1f))
                                 ActionIcon(
                                     if (isFav) "star_rounded" else "star_outline",
                                     if (isFav) "已收藏" else "收藏",
@@ -696,6 +695,57 @@ fun VideoDetailScreen(
 
                         item {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                // 播放源卡片（对齐 maccms10-app：在选集上方）
+                                if (sources.size > 1) {
+                                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(14.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                                                    AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("播放源", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                                Spacer(Modifier.weight(1f))
+                                                Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Spacer(Modifier.height(12.dp))
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                itemsIndexed(sources) { idx, src ->
+                                                    val selected = idx == sourceIndex
+                                                    val count = src.episodes.size
+                                                    Box(modifier = Modifier.padding(top = 6.dp, end = 6.dp)) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                                .then(if (selected) Modifier.border(1.dp, Color(0xFF2FA36B), RoundedCornerShape(10.dp)) else Modifier)
+                                                                .clickable { sourceIndex = idx; episodeIndex = 0 }
+                                                                .padding(horizontal = 18.dp, vertical = 8.dp)
+                                                        ) {
+                                                            Text(
+                                                                src.displayName.ifBlank { "线路${idx + 1}" },
+                                                                color = if (selected) Color(0xFF2FA36B) else Color(0xFF4B5563),
+                                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                                fontSize = 13.sp,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .offset(x = 6.dp, y = (-6).dp)
+                                                                .background(if (selected) Color(0xFF2FA36B) else Color(0xFFE5E7EB), RoundedCornerShape(4.dp))
+                                                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        ) {
+                                                            Text("$count", fontSize = 9.sp, color = if (selected) Color.White else Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                }
+
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
