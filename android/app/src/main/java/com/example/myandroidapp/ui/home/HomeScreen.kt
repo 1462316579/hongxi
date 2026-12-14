@@ -62,6 +62,9 @@ fun HomeScreen(
     var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var noticeText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var categoryPage by remember { mutableIntStateOf(1) }
+    var categoryHasMore by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var liveEnabled by remember { mutableStateOf(false) }
 
@@ -101,14 +104,19 @@ fun HomeScreen(
         }.filter { it.vodPic.isNotBlank() || it.vodId > 0 }
     }
 
-    fun loadCategory(typeId: Int) {
+    fun loadCategory(typeId: Int, page: Int = 1, append: Boolean = false) {
         scope.launch {
-            loading = true; error = null
+            if (append) loadingMore = true else { loading = true; error = null }
             runCatching {
-                val res = api.getClassify(typeId = typeId, page = 1, limit = 30)
-                categoryItems = parseList(res)
-            }.onFailure { error = it.message }
+                val res = api.getClassify(typeId = typeId, page = page, limit = 30)
+                val list = parseList(res)
+                categoryItems = if (append) (categoryItems + list).distinctBy { it.vodId } else list
+                categoryPage = page
+                val pagecount = res.get("pagecount")?.takeIf { !it.isJsonNull }?.asInt ?: if (list.size < 30) page else page + 1
+                categoryHasMore = page < pagecount && list.isNotEmpty()
+            }.onFailure { if (!append) error = it.message }
             loading = false
+            loadingMore = false
         }
     }
 
@@ -182,7 +190,12 @@ fun HomeScreen(
     }
 
     LaunchedEffect(selectedTypeId) {
-        if (selectedTypeId != 0) loadCategory(selectedTypeId)
+        if (selectedTypeId != 0) {
+            categoryItems = emptyList()
+            categoryPage = 1
+            categoryHasMore = true
+            loadCategory(selectedTypeId, page = 1, append = false)
+        }
     }
 
     val tabs = listOf(CategoryItem(typeId = 0, typeName = "推荐")) + categories
@@ -439,6 +452,20 @@ fun HomeScreen(
                         }
                         if (categoryItems.isEmpty()) {
                             item { Text("该分类暂无内容") }
+                        }
+                        if (categoryItems.isNotEmpty()) {
+                            item {
+                                LaunchedEffect(categoryItems.size, categoryHasMore, loadingMore) {
+                                    if (categoryHasMore && !loadingMore && !loading) {
+                                        loadCategory(selectedTypeId, page = categoryPage + 1, append = true)
+                                    }
+                                }
+                                if (loadingMore) {
+                                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
