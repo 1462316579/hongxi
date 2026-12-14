@@ -77,38 +77,42 @@ fun SplashAdScreen(onFinished: () -> Unit) {
 
         sdkSplashReady = activity != null && AdIdsRuntime.readySplash()
         if (!sdkSplashReady) {
-            // 有启动图则展示2秒，否则短暂跳过
-            delay(if (startupImage.isNotBlank()) 1800 else 400)
+            if (startupImage.isNotBlank()) {
+                // 仅后端配置了启动图时展示
+                delay(1800)
+            }
+            // 无后端启动图且无SDK开屏广告时，直接进入应用（不显示本地启动图）
             finishOnce()
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        if (startupImage.isNotBlank() && !sdkSplashReady) {
-            AsyncImage(model = ApiClient.resolveUrl(startupImage), contentDescription = "启动图", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
+    // 仅在有后端启动图或SDK开屏时显示启动层
+    if (sdkSplashReady || startupImage.isNotBlank()) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            if (startupImage.isNotBlank() && !sdkSplashReady) {
+                AsyncImage(model = ApiClient.resolveUrl(startupImage), contentDescription = "启动图", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
 
-        if (activity != null && sdkSplashReady) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    FrameLayout(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        AdManager.loadSplash(activity, this, AdIdsRuntime.splashId, object : YFSplashAdListener {
-                            override fun onLoaded() {}
-                            override fun onExposure() {}
-                            override fun onError(p0: AdError?) { finishOnce() }
-                            override fun onClose() { finishOnce() }
-                            override fun onClick() {}
-                        })
+            if (activity != null && sdkSplashReady) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        FrameLayout(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            AdManager.loadSplash(activity, this, AdIdsRuntime.splashId, object : YFSplashAdListener {
+                                override fun onLoaded() {}
+                                override fun onExposure() {}
+                                override fun onError(p0: AdError?) { finishOnce() }
+                                override fun onClose() { finishOnce() }
+                                override fun onClick() {}
+                            })
+                        }
                     }
-                }
-            )
-        } else if (startupImage.isBlank()) {
-            Text("宏曦影视", color = Color.White)
+                )
+            }
         }
     }
 }
