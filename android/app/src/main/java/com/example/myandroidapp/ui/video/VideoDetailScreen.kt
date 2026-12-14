@@ -858,24 +858,28 @@ fun VideoDetailScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text("相关推荐", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     }
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        items(recommendItems, key = { "rec-${it.vodId}" }) { rec ->
-                                            Column(modifier = Modifier.width(112.dp).clickable { onOpenVideo(rec.vodId) }) {
-                                                Box(modifier = Modifier.fillMaxWidth().height(152.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        recommendItems.forEach { rec ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().clickable { onOpenVideo(rec.vodId) },
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(modifier = Modifier.width(112.dp).height(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                                     coil.compose.AsyncImage(
                                                         model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(rec.vodPic),
                                                         contentDescription = rec.vodName,
                                                         modifier = Modifier.fillMaxSize(),
                                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                                     )
+                                                }
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(rec.vodName, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                                                     if (rec.vodRemarks.isNotBlank()) {
-                                                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))))) {
-                                                            Text(rec.vodRemarks, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), maxLines = 1)
-                                                        }
+                                                        Spacer(Modifier.height(6.dp))
+                                                        Text(rec.vodRemarks, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                 }
-                                                Spacer(Modifier.height(6.dp))
-                                                Text(rec.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                                             }
                                         }
                                     }
