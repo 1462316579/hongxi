@@ -196,34 +196,32 @@ fun VideoDetailScreen(
         exoPlayer.prepare(); exoPlayer.playWhenReady = true
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = { Text(detail?.vodName ?: "视频详情", maxLines = 1) },
-                navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
-                actions = {
-                    IconButton(onClick = {
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
-                        context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                    }) { AppIcon("share_rounded", contentDescription = "分享") }
-                }
-            )
-        }
-    ) { inner ->
+    Scaffold(containerColor = Color.Transparent) { inner ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败"); Spacer(Modifier.height(8.dp)); Button(onClick = { scope.launch { loading = true; error = null; runCatching { repo.fetchVideoDetail(vodId) }.onSuccess { detail = it; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } }
             }
             detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("无数据") }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(inner)) {
+            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                         AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
                         if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
                         if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
+
+                        // 顶部返回/分享覆盖（贴近参考页播放器上方操作）
+                        Row(
+                            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
+                                context.startActivity(Intent.createChooser(shareIntent, "分享"))
+                            }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
+                        }
                     }
                 }
                 item {
@@ -393,6 +391,7 @@ fun VideoDetailScreen(
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
+                                        var expandedEpisodes by remember { mutableStateOf(false) }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
                                                 AppIcon("list_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
@@ -400,28 +399,54 @@ fun VideoDetailScreen(
                                             Spacer(Modifier.width(8.dp))
                                             Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                             Spacer(Modifier.weight(1f))
-                                            Text("共${episodes.size}集", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Row(modifier = Modifier.clickable { expandedEpisodes = !expandedEpisodes }, verticalAlignment = Alignment.CenterVertically) {
+                                                Text(if (expandedEpisodes) "收起" else "展开", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+                                            }
                                         }
                                         Spacer(Modifier.height(12.dp))
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            itemsIndexed(episodes) { idx, ep ->
-                                                val selected = idx == episodeIndex
-                                                Box(
-                                                    modifier = Modifier
-                                                         
-                                                        .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                        .clickable { episodeIndex = idx }
-                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        ep.name.ifBlank { "第${idx + 1}集" },
-                                                        color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                        fontSize = 13.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                        if (expandedEpisodes) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                episodes.chunked(4).forEach { rowEps ->
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                                        rowEps.forEach { ep ->
+                                                            val idx = episodes.indexOf(ep)
+                                                            val selected = idx == episodeIndex
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                                    .clickable { episodeIndex = idx }
+                                                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(ep.name.ifBlank { "第${idx + 1}集" }, color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
+                                                            }
+                                                        }
+                                                        repeat((4 - rowEps.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                itemsIndexed(episodes) { idx, ep ->
+                                                    val selected = idx == episodeIndex
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                            .clickable { episodeIndex = idx }
+                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            ep.name.ifBlank { "第${idx + 1}集" },
+                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontSize = 13.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
