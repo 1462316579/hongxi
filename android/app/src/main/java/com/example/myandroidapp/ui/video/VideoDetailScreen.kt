@@ -540,34 +540,35 @@ fun VideoDetailScreen(
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
                                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 val dur = playerDur.coerceAtLeast(0L)
                                 val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
-                                Slider(
-                                    value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
-                                    onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
-                                    modifier = Modifier.fillMaxWidth().height(20.dp),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = Color.White,
-                                        activeTrackColor = Color(0xFF2FA36B),
-                                        inactiveTrackColor = Color.White.copy(alpha = 0.30f)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(formatMs(pos), color = Color.White, fontSize = 12.sp)
+                                    Slider(
+                                        value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
+                                        onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
+                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(20.dp),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Color.White,
+                                            activeTrackColor = Color(0xFF2FA36B),
+                                            inactiveTrackColor = Color.White.copy(alpha = 0.30f)
+                                        )
                                     )
-                                )
-                                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(formatMs(dur), color = Color.White, fontSize = 12.sp)
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(32.dp)) {
                                         AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 24.sp)
                                     }
                                     if (episodeIndex < episodes.size - 1) {
-                                        IconButton(onClick = { episodeIndex++ }, modifier = Modifier.size(28.dp)) {
+                                        IconButton(onClick = { episodeIndex++ }, modifier = Modifier.size(30.dp)) {
                                             AppIcon("skip_next_rounded", contentDescription = "下一集", tint = Color.White, size = 22.sp)
                                         }
                                     }
-                                    Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
-                                    Text(" / ", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
-                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
                                     Spacer(Modifier.weight(1f))
-                                    Text("${playbackSpeed}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
+                                    Text("${if (playbackSpeed % 1f == 0f) playbackSpeed.toInt().toString() else playbackSpeed.toString()}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
                                         val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
                                         val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
                                         playbackSpeed = next
@@ -575,7 +576,7 @@ fun VideoDetailScreen(
                                     }.padding(horizontal = 8.dp, vertical = 4.dp))
                                     Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                                     IconButton(onClick = { isLocked = true; showPlayerControls = false }, modifier = Modifier.size(30.dp)) {
-                                        AppIcon("lock_rounded", contentDescription = "锁定", tint = Color.White, size = 18.sp)
+                                        AppIcon("lock_rounded", contentDescription = "锁定", tint = Color.White, size = 20.sp)
                                     }
                                     IconButton(onClick = { isFullscreen = !isFullscreen }, modifier = Modifier.size(30.dp)) {
                                         AppIcon(if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded", contentDescription = if (isFullscreen) "退出全屏" else "全屏", tint = Color.White, size = 20.sp)
