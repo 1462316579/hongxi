@@ -48,13 +48,17 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
 
     var selectedTab by remember { mutableIntStateOf(mondayBasedIndex.coerceIn(0, 6)) }
 
-    fun parseList(value: Any?): List<VideoItem> {
-        val el = value ?: return emptyList()
-        val arr = when (el) {
-            is com.google.gson.JsonArray -> el
-            is JsonObject -> when {
-                el.has("list") && el.get("list").isJsonArray -> el.getAsJsonArray("list")
-                else -> com.google.gson.JsonArray()
+    fun parseList(el: com.google.gson.JsonElement?): List<VideoItem> {
+        if (el == null || el.isJsonNull) return emptyList()
+        val arr = when {
+            el.isJsonArray -> el.asJsonArray
+            el.isJsonObject -> {
+                val o = el.asJsonObject
+                when {
+                    o.has("list") && o.get("list").isJsonArray -> o.getAsJsonArray("list")
+                    o.has("data") && o.get("data").isJsonArray -> o.getAsJsonArray("data")
+                    else -> com.google.gson.JsonArray()
+                }
             }
             else -> com.google.gson.JsonArray()
         }
@@ -66,21 +70,26 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit = {}) {
             loading = true; error = null
             runCatching { ApiClient.api.getSchedule(weekOffset = weekOffset) }
                 .onSuccess { res ->
-                    val scheduleObj = when {
-                        res.has("schedule") && res.get("schedule").isJsonObject -> res.getAsJsonObject("schedule")
+                    // 对齐 maccms10-app：data.schedule 或 data 本身是按天分组的 map
+                    val root = when {
                         res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
                         else -> res
                     }
+                    val scheduleObj = when {
+                        root.has("schedule") && root.get("schedule").isJsonObject -> root.getAsJsonObject("schedule")
+                        else -> root
+                    }
                     val map = mutableMapOf<String, List<VideoItem>>()
-                    val nameKeys = mapOf("mon" to "1", "tue" to "2", "wed" to "3", "thu" to "4", "fri" to "5", "sat" to "6", "sun" to "7")
+                    val nameKeys = mapOf("mon" to "1", "tue" to "2", "wed" to "3", "thu" to "4", "fri" to "5", "sat" to "6", "sun" to "7",
+                        "monday" to "1", "tuesday" to "2", "wednesday" to "3", "thursday" to "4", "friday" to "5", "saturday" to "6", "sunday" to "7")
                     for ((k, v) in scheduleObj.entrySet()) {
                         val nk = nameKeys[k.lowercase()] ?: k
-                        if (v.isJsonArray) map[nk] = parseList(v.asJsonArray)
-                        else if (v.isJsonObject) map[nk] = parseList(v.asJsonObject)
+                        map[nk] = parseList(v)
                     }
+                    // 兼容部分后端直接把天数据放在根层
                     for ((k, v) in res.entrySet()) {
                         val nk = nameKeys[k.lowercase()] ?: k
-                        if (nk in keys && v.isJsonArray) map[nk] = parseList(v.asJsonArray)
+                        if (nk in keys && !map.containsKey(nk)) map[nk] = parseList(v)
                     }
                     data = map
                     loading = false
