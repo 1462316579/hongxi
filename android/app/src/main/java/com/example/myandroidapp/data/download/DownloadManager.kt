@@ -215,64 +215,301 @@ object DownloadManager {
 
     private fun downloadM3u8(context: Context, id: String, task: DownloadTask) {
         val dir = File(context.getExternalFilesDir(null), "downloads/videos").apply { mkdirs() }
-        val finalFile = File(task.filePath?.takeIf { it.endsWith(".ts") } ?: File(dir, "${sanitize(task.title)}_${task.id}.ts").absolutePath)
+        val finalFile = File(task.filePath?.takeIf { it.endsWith(".ts") || it.endsWith(".mp4") || it.endsWith(".m4s") } ?: File(dir, "${sanitize(task.title)}_${task.id}.ts").absolutePath)
         val partFile = File(finalFile.absolutePath + ".part")
-        val playlist = fetchText(task.url)
-        val base = task.url.substringBeforeLast('/') + "/"
-        val lines = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-
-        // nested playlist
-        val nested = lines.firstOrNull { !it.startsWith("#") && (it.contains(".m3u8")) }
-        if (nested != null) {
-            val nestedUrl = resolveUrl(base, nested)
-            val nestedTask = task.copy(url = nestedUrl)
-            return downloadM3u8Nested(context, id, nestedTask, finalFile, partFile)
-        }
-
-        val segments = lines.filter { !it.startsWith("#") }.map { resolveUrl(base, it) }
-        if (segments.isEmpty()) error("m3u8 无分片")
-        // support resume by skipping already written bytes count approximation? simpler: restart segment merge into part
-        val startIndex = 0
-        FileOutputStream(partFile, false).use { out ->
-            segments.forEachIndexed { index, segUrl ->
-                if (paused[id] == true) throw CancellationException("paused")
-                val req = Request.Builder().url(segUrl).header("User-Agent", UA).build()
-                client.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) error("分片${index + 1} HTTP ${r.code}")
-                    val body = r.body ?: error("分片空响应")
-                    val bytes = body.bytes()
-                    // handle AES-128 encryption? not supported; write raw (most are plain ts)
-                    out.write(bytes)
-                }
-                val p = (((index + 1) * 100) / segments.size).coerceIn(0, 99)
-                update(id, progress = p, status = "下载中 ${index + 1}/${segments.size}", filePath = finalFile.absolutePath, total = segments.size, done = index + 1)
-            }
-        }
-        if (finalFile.exists()) finalFile.delete()
-        partFile.renameTo(finalFile)
-        update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = segments.size, done = segments.size)
+        val metaFile = File(finalFile.absolutePath + ".m3u8meta")
+        downloadM3u8ToFile(id, task.url, finalFile, partFile, metaFile)
     }
 
-    private fun downloadM3u8Nested(context: Context, id: String, task: DownloadTask, finalFile: File, partFile: File) {
-        val playlist = fetchText(task.url)
-        val base = task.url.substringBeforeLast('/') + "/"
-        val segments = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { resolveUrl(base, it) }.toList()
-        if (segments.isEmpty()) error("m3u8 无分片")
-        FileOutputStream(partFile, false).use { out ->
-            segments.forEachIndexed { index, segUrl ->
-                if (paused[id] == true) throw CancellationException("paused")
-                val req = Request.Builder().url(segUrl).header("User-Agent", UA).build()
-                client.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) error("分片${index + 1} HTTP ${r.code}")
-                    out.write((r.body ?: error("分片空响应")).bytes())
-                }
-                val p = (((index + 1) * 100) / segments.size).coerceIn(0, 99)
-                update(id, progress = p, status = "下载中 ${index + 1}/${segments.size}", filePath = finalFile.absolutePath, total = segments.size, done = index + 1)
+    private fun downloadM3u8ToFile(id: String, url: String, finalFile: File, partFile: File, metaFile: File) {
+        val playlist = fetchText(url)
+        val base = baseUrl(url)
+        val lines = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+
+        // Master playlist: pick best variant
+        val variants = mutableListOf<Pair<Int, String>>()
+        var lastBw = 0
+        for (line in lines) {
+            if (line.startsWith("#EXT-X-STREAM-INF")) {
+                val bw = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                lastBw = bw
+            } else if (!line.startsWith("#") && lastBw >= 0 && lines.any { it.startsWith("#EXT-X-STREAM-INF") }) {
+                variants.add(lastBw to resolveUrl(base, line))
+                lastBw = 0
             }
         }
+        if (variants.isNotEmpty()) {
+            val best = variants.maxByOrNull { it.first }!!.second
+            return downloadM3u8ToFile(id, best, finalFile, partFile, metaFile)
+        }
+
+        val segments = mutableListOf<String>()
+        var initSegmentUrl: String? = null
+        var initRange: String? = null
+        var currentKey: HlsKey? = null
+        val keyCache = mutableMapOf<String, ByteArray>()
+        var seq = 0
+        var pendingByteRange: String? = null
+        var pendingByteRangeOffset = 0L
+
+        for (i in lines.indices) {
+            val line = lines[i]
+            when {
+                line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> {
+                    seq = line.substringAfter(":").trim().toIntOrNull() ?: 0
+                }
+                line.startsWith("#EXT-X-KEY:") -> {
+                    currentKey = parseHlsKey(line, base)
+                }
+                line.startsWith("#EXT-X-MAP:") -> {
+                    val uri = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1)
+                    initRange = Regex("BYTERANGE=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1)
+                    if (!uri.isNullOrBlank()) initSegmentUrl = resolveUrl(base, uri)
+                }
+                line.startsWith("#EXT-X-BYTERANGE:") -> {
+                    pendingByteRange = line.substringAfter(":").trim()
+                }
+                line.startsWith("#") -> { /* ignore */ }
+                else -> {
+                    val segUrl = resolveUrl(base, line)
+                    segments.add(segUrl)
+                }
+            }
+        }
+        if (segments.isEmpty()) error("m3u8 无分片")
+
+        // resume support: count already merged segments from meta
+        var startIndex = 0
+        if (partFile.exists() && metaFile.exists()) {
+            val doneCount = runCatching { metaFile.readText().trim().toInt() }.getOrDefault(0)
+            if (doneCount > 0 && doneCount < segments.size) startIndex = doneCount
+            else if (doneCount >= segments.size) startIndex = 0
+        }
+        if (startIndex == 0 && partFile.exists()) partFile.delete()
+
+        // prefetch key
+        fun keyBytes(key: HlsKey?): ByteArray? {
+            if (key == null || key.method == "NONE") return null
+            return keyCache.getOrPut(key.uri) {
+                fetchBytesWithRetry(key.uri)
+            }
+        }
+
+        // Write init segment if present
+        if (startIndex == 0 && initSegmentUrl != null) {
+            FileOutputStream(partFile, false).use { out ->
+                val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
+                out.write(initBytes)
+            }
+        }
+
+        FileOutputStream(partFile, startIndex > 0).use { out ->
+            // If resuming, we cannot precisely know offset for IV; we re-download from start for encrypted streams
+            val resumeIndex = if (currentKey != null && currentKey!!.method != "NONE" && startIndex > 0) 0 else startIndex
+            if (resumeIndex == 0 && startIndex > 0) {
+                out.flush()
+            }
+            val from = if (resumeIndex == 0 && startIndex > 0) {
+                // encrypted resume unsafe: restart
+                0
+            } else startIndex
+            if (from == 0 && partFile.exists() && initSegmentUrl == null) {
+                // truncate by reopening not possible here; handled above
+            }
+
+            // Need to rebuild key state per segment by scanning again
+            val segInfos = buildSegmentInfos(lines, base)
+            val actualFrom = if (segInfos.any { it.key != null && it.key.method != "NONE" }) 0 else from
+            if (actualFrom == 0) {
+                // restart file for encrypted or fresh start
+                out.close()
+                FileOutputStream(partFile, false).use { out2 ->
+                    if (initSegmentUrl != null) {
+                        val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
+                        out2.write(initBytes)
+                    }
+                    var mediaSeq = 0
+                    for (line in lines) { if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) { mediaSeq = line.substringAfter(":").trim().toIntOrNull() ?: 0; break } }
+                    var segIndex = 0
+                    var curKey: HlsKey? = null
+                    var curRange: String? = null
+                    var rangeOffset = 0L
+                    for (line in lines) {
+                        when {
+                            line.startsWith("#EXT-X-KEY:") -> curKey = parseHlsKey(line, base)
+                            line.startsWith("#EXT-X-BYTERANGE:") -> curRange = line.substringAfter(":").trim()
+                            line.startsWith("#") -> {}
+                            else -> {
+                                if (paused[id] == true) throw CancellationException("paused")
+                                val segUrl = resolveUrl(base, line)
+                                val rangeHeader = curRange?.let { toRangeHeader(it, rangeOffset) }
+                                var bytes = fetchBytesWithRetry(segUrl, rangeHeader = rangeHeader)
+                                if (curRange != null) {
+                                    val len = curRange.substringBefore('@').toLongOrNull() ?: bytes.size.toLong()
+                                    rangeOffset += len
+                                }
+                                if (curKey != null && curKey.method != "NONE") {
+                                    val k = keyBytes(curKey) ?: error("下载密钥失败")
+                                    val iv = curKey.iv ?: sequenceIv(mediaSeq + segIndex)
+                                    bytes = decryptAes128(bytes, k, iv)
+                                }
+                                out2.write(bytes)
+                                segIndex++
+                                metaFile.writeText(segIndex.toString())
+                                val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
+                                update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = finalFile.absolutePath, total = segInfos.size, done = segIndex)
+                                curRange = null
+                            }
+                        }
+                    }
+                }
+                metaFile.delete()
+                if (finalFile.exists()) finalFile.delete()
+                partFile.renameTo(finalFile)
+                update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = segInfos.size, done = segInfos.size)
+                return
+            }
+
+            // Non-encrypted resume path
+            var segIndex = 0
+            var curKey: HlsKey? = null
+            var curRange: String? = null
+            var rangeOffset = 0L
+            for (line in lines) {
+                when {
+                    line.startsWith("#EXT-X-KEY:") -> curKey = parseHlsKey(line, base)
+                    line.startsWith("#EXT-X-BYTERANGE:") -> curRange = line.substringAfter(":").trim()
+                    line.startsWith("#") -> {}
+                    else -> {
+                        val segUrl = resolveUrl(base, line)
+                        if (segIndex < actualFrom) { segIndex++; curRange = null; continue }
+                        if (paused[id] == true) throw CancellationException("paused")
+                        val rangeHeader = curRange?.let { toRangeHeader(it, rangeOffset) }
+                        val bytes = fetchBytesWithRetry(segUrl, rangeHeader = rangeHeader)
+                        if (curRange != null) {
+                            val len = curRange.substringBefore('@').toLongOrNull() ?: bytes.size.toLong()
+                            rangeOffset += len
+                        }
+                        out.write(bytes)
+                        segIndex++
+                        metaFile.writeText(segIndex.toString())
+                        val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
+                        update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = finalFile.absolutePath, total = segInfos.size, done = segIndex)
+                        curRange = null
+                    }
+                }
+            }
+        }
+        metaFile.delete()
         if (finalFile.exists()) finalFile.delete()
         partFile.renameTo(finalFile)
-        update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = segments.size, done = segments.size)
+        val total = buildSegmentInfos(lines, base).size
+        update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = total, done = total)
+    }
+
+    private data class HlsKey(val method: String, val uri: String, val iv: ByteArray?)
+    private data class SegInfo(val url: String, val key: HlsKey?, val range: String?)
+
+    private fun buildSegmentInfos(lines: List<String>, base: String): List<SegInfo> {
+        val out = mutableListOf<SegInfo>()
+        var curKey: HlsKey? = null
+        var curRange: String? = null
+        for (line in lines) {
+            when {
+                line.startsWith("#EXT-X-KEY:") -> curKey = parseHlsKey(line, base)
+                line.startsWith("#EXT-X-BYTERANGE:") -> curRange = line.substringAfter(":").trim()
+                line.startsWith("#") -> {}
+                else -> {
+                    out.add(SegInfo(resolveUrl(base, line), curKey, curRange))
+                    curRange = null
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parseHlsKey(line: String, base: String): HlsKey? {
+        val method = Regex("METHOD=([^,]+)").find(line)?.groupValues?.getOrNull(1)?.trim()?.uppercase() ?: return null
+        if (method == "NONE") return HlsKey("NONE", "", null)
+        val uriRaw = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1) ?: return null
+        val ivRaw = Regex("IV=0x([0-9a-fA-F]+)").find(line)?.groupValues?.getOrNull(1)
+            ?: Regex("IV=([0-9]+)").find(line)?.groupValues?.getOrNull(1)
+        val iv = when {
+            ivRaw == null -> null
+            Regex("^[0-9a-fA-F]+$").matches(ivRaw) && ivRaw.length >= 16 -> hexToBytes(ivRaw)
+            else -> sequenceIv(ivRaw.toLongOrNull() ?: 0L)
+        }
+        return HlsKey(method, resolveUrl(base, uriRaw), iv)
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        val clean = if (hex.length % 2 == 0) hex else "0$hex"
+        val out = ByteArray(16)
+        val bytes = ByteArray(clean.length / 2)
+        for (i in bytes.indices) {
+            val idx = i * 2
+            bytes[i] = clean.substring(idx, idx + 2).toInt(16).toByte()
+        }
+        // left-pad to 16
+        val start = (16 - bytes.size).coerceAtLeast(0)
+        val copyLen = minOf(bytes.size, 16)
+        System.arraycopy(bytes, bytes.size - copyLen, out, 16 - copyLen, copyLen)
+        return out
+    }
+
+    private fun sequenceIv(seq: Long): ByteArray {
+        val out = ByteArray(16)
+        var v = seq
+        for (i in 15 downTo 0) {
+            out[i] = (v and 0xFF).toByte()
+            v = v ushr 8
+        }
+        return out
+    }
+
+    private fun decryptAes128(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS7Padding")
+        try {
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
+            return cipher.doFinal(data)
+        } catch (e: Throwable) {
+            // fallback to NoPadding / PKCS5Padding
+            val cipher2 = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
+            cipher2.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
+            return cipher2.doFinal(data)
+        }
+    }
+
+    private fun toRangeHeader(byteRange: String, lastOffset: Long): String {
+        val parts = byteRange.split('@')
+        val len = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return ""
+        val start = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: lastOffset
+        val end = start + len - 1
+        return "bytes=$start-$end"
+    }
+
+    private fun fetchBytesWithRetry(url: String, rangeHeader: String? = null, maxRetry: Int = 3): ByteArray {
+        var last: Throwable? = null
+        for (i in 0 until maxRetry) {
+            try {
+                val req = Request.Builder().url(url).header("User-Agent", UA).apply {
+                    if (!rangeHeader.isNullOrBlank()) addHeader("Range", rangeHeader)
+                }.build()
+                client.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful && r.code != 206) error("HTTP ${r.code}")
+                    return r.body?.bytes() ?: error("空响应")
+                }
+            } catch (e: Throwable) {
+                last = e
+                if (i < maxRetry - 1) Thread.sleep((300L * (i + 1)))
+            }
+        }
+        throw last ?: RuntimeException("下载失败")
+    }
+
+    private fun baseUrl(url: String): String {
+        val noQuery = url.substringBefore('?')
+        return noQuery.substringBeforeLast('/') + "/"
     }
 
     private fun downloadComic(context: Context, id: String, task: DownloadTask, comicImages: List<String>?, comicDirName: String?) {
