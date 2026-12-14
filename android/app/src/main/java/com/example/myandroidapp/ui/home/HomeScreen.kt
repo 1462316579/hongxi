@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -377,11 +378,7 @@ private fun VideoRow(item: VideoItem, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(item.vodName, fontWeight = FontWeight.SemiBold, maxLines = 2)
                 Spacer(Modifier.height(4.dp))
-                Text(item.vodRemarks.ifBlank { item.vodYear }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (item.vodSub.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(item.vodSub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(item.vodRemarks.ifBlank { item.vodYear.ifBlank { item.vodArea } }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

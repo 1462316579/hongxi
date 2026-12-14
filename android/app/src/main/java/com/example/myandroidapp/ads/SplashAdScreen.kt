@@ -17,7 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.google.gson.JsonObject
-import com.yufeng.base.AdError
+import com.yufeng.listener.AdError
 import com.yufeng.listener.YFSplashAdListener
 import kotlinx.coroutines.delay
 

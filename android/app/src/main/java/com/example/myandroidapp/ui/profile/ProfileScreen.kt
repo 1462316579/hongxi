@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import com.example.myandroidapp.data.api.ApiClient
-import com.example.myandroidapp.data.history.HistoryItem
 import com.example.myandroidapp.data.history.HistoryStore
+import com.example.myandroidapp.data.history.LocalHistoryItem
 import com.example.myandroidapp.data.repository.UserRepository
 import com.example.myandroidapp.data.session.SessionManager
 
@@ -57,13 +57,13 @@ fun ProfileScreen(
     val loggedIn = SessionManager.isLoggedIn
     val repo = remember { UserRepository() }
     var customMenus by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var history by remember { mutableStateOf<List<HistoryItem>>(emptyList()) }
+    var history by remember { mutableStateOf<List<LocalHistoryItem>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         runCatching { repo.fetchCustomMenus() }.onSuccess { customMenus = it }
     }
     LaunchedEffect(loggedIn) {
-        runCatching { HistoryStore.list(context) }.onSuccess { history = it.take(10) }
+        runCatching { HistoryStore.getAll(context) }.onSuccess { history = it.take(10) }
     }
 
     val quickActions = listOf(
@@ -191,7 +191,7 @@ fun ProfileScreen(
                     Text("暂无观看记录", modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 } else {
                     LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(history, key = { "${it.mid}-${it.id}-${it.time}" }) { item ->
+                        items(history, key = { "${it.mid}-${it.vodId}-${it.time}" }) { item ->
                             Column(modifier = Modifier.width(96.dp).clickable { onHistory() }) {
                                 AsyncImage(
                                     model = ApiClient.resolveUrl(item.pic),

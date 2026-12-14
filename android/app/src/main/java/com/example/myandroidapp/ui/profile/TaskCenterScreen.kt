@@ -19,7 +19,7 @@ import android.app.Activity
 import androidx.compose.ui.platform.LocalContext
 import com.example.myandroidapp.ads.AdManager
 import com.example.myandroidapp.ads.AdIds
-import com.yufeng.base.AdError
+import com.yufeng.listener.AdError
 import com.yufeng.listener.YFRewardAdListener
 
 @OptIn(ExperimentalMaterial3Api::class)

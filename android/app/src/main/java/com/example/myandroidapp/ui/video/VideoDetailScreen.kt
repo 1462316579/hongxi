@@ -34,7 +34,7 @@ import com.example.myandroidapp.data.repository.DramaRepository
 import com.example.myandroidapp.data.repository.InteractionRepository
 import com.example.myandroidapp.data.session.SessionManager
 import com.google.gson.JsonObject
-import com.yufeng.base.AdError
+import com.yufeng.listener.AdError
 import com.yufeng.listener.YFInterstitialAdListener
 import kotlinx.coroutines.launch
 
