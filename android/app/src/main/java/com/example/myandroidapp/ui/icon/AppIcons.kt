@@ -102,7 +102,7 @@ fun appIconVector(name: String): ImageVector {
         "logout_rounded" -> Lucide.LogOut
         "content_copy_rounded" -> Lucide.Copy
         "chat_bubble_outline_rounded", "chat_rounded" -> Lucide.MessageCircle
-        "forum_rounded" -> Lucide.MessagesSquare
+        "forum_rounded" -> Lucide.MessageSquare
         "workspace_premium_outlined", "workspace_premium_rounded" -> Lucide.Crown
         "security_rounded", "shield_rounded" -> Lucide.Shield
         "phone_android_rounded", "smartphone_rounded" -> Lucide.Smartphone
@@ -119,47 +119,47 @@ fun appIconVector(name: String): ImageVector {
         "expand_more_rounded" -> Lucide.ChevronDown
         "expand_less_rounded" -> Lucide.ChevronUp
         "flash_on_rounded" -> Lucide.Zap
-        "flash_off_rounded" -> Lucide.ZapOff
+        "flash_off_rounded" -> Lucide.Zap
         "open_in_new_rounded" -> Lucide.ExternalLink
         "link_rounded" -> Lucide.Link
         "schedule_rounded" -> Lucide.Clock
         "mail_outline_rounded", "email_rounded" -> Lucide.Mail
         "location_on_rounded" -> Lucide.MapPin
         "language_rounded" -> Lucide.Globe
-        "help_outline_rounded" -> Lucide.CircleHelp
-        "warning_amber_rounded" -> Lucide.TriangleAlert
+        "help_outline_rounded" -> Lucide.Info
+        "warning_amber_rounded" -> Lucide.CircleAlert
         "check_circle_rounded" -> Lucide.CircleCheck
-        "cancel_rounded" -> Lucide.CircleX
-        "do_not_disturb_on_rounded" -> Lucide.CircleMinus
-        "cloud_download_rounded" -> Lucide.CloudDownload
-        "cloud_upload_rounded" -> Lucide.CloudUpload
+        "cancel_rounded" -> Lucide.CircleAlert
+        "do_not_disturb_on_rounded" -> Lucide.Circle
+        "cloud_download_rounded" -> Lucide.Download
+        "cloud_upload_rounded" -> Lucide.Upload
         "folder_rounded" -> Lucide.Folder
         "description_rounded" -> Lucide.FileText
         "picture_in_picture_alt_rounded" -> Lucide.PictureInPicture2
-        "crop_landscape_rounded" -> Lucide.RectangleHorizontal
-        "crop_portrait_rounded" -> Lucide.RectangleVertical
+        "crop_landscape_rounded" -> Lucide.Square
+        "crop_portrait_rounded" -> Lucide.Square
         "mic_rounded" -> Lucide.Mic
-        "mic_off_rounded" -> Lucide.MicOff
-        "volume_off_rounded" -> Lucide.VolumeX
-        "volume_down_rounded" -> Lucide.Volume1
+        "mic_off_rounded" -> Lucide.Mic
+        "volume_off_rounded" -> Lucide.Volume2
+        "volume_down_rounded" -> Lucide.Volume2
         "repeat_rounded" -> Lucide.Repeat
         "shuffle_rounded" -> Lucide.Shuffle
         "hd_rounded" -> Lucide.MonitorPlay
         "speed_rounded" -> Lucide.Gauge
-        "subdirectory_arrow_right_rounded" -> Lucide.CornerDownRight
+        "subdirectory_arrow_right_rounded" -> Lucide.ArrowDownRight
         "push_pin_rounded" -> Lucide.Pin
-        "verified_rounded" -> Lucide.BadgeCheck
-        "new_releases_rounded" -> Lucide.BadgeAlert
+        "verified_rounded" -> Lucide.CircleCheck
+        "new_releases_rounded" -> Lucide.CircleAlert
         "local_fire_department_rounded" -> Lucide.Flame
         "emoji_events_rounded" -> Lucide.Trophy
         "monetization_on_rounded" -> Lucide.Coins
-        "receipt_long_rounded" -> Lucide.ReceiptText
+        "receipt_long_rounded" -> Lucide.Receipt
         "account_balance_wallet_rounded" -> Lucide.Wallet
-        "shopping_cart_rounded" -> Lucide.ShoppingCart
+        "shopping_cart_rounded" -> Lucide.Store
         "store_rounded" -> Lucide.Store
         "build_rounded" -> Lucide.Wrench
         "bug_report_rounded" -> Lucide.Bug
-        "update_rounded" -> Lucide.RefreshCcw
+        "update_rounded" -> Lucide.RotateCw
         "system_update_rounded" -> Lucide.Download
         "palette_rounded" -> Lucide.Palette
         "translate_rounded" -> Lucide.Languages
@@ -168,20 +168,20 @@ fun appIconVector(name: String): ImageVector {
         "qrcode_rounded" -> Lucide.QrCode
         "keyboard_arrow_down_rounded" -> Lucide.ChevronDown
         "keyboard_arrow_up_rounded" -> Lucide.ChevronUp
-        "more_time_rounded" -> Lucide.ClockPlus
+        "more_time_rounded" -> Lucide.Clock
         "timer_rounded" -> Lucide.Timer
         "done_all_rounded" -> Lucide.CheckCheck
         "block_rounded" -> Lucide.Ban
         "flag_rounded" -> Lucide.Flag
-        "star_half_rounded" -> Lucide.StarHalf
+        "star_half_rounded" -> Lucide.Star
         "star_border_rounded" -> Lucide.Star
         "comment_rounded" -> Lucide.MessageSquare
         "alternate_email_rounded" -> Lucide.AtSign
-        "dashboard_rounded" -> Lucide.LayoutDashboard
-        "manage_accounts_rounded" -> Lucide.UserCog
+        "dashboard_rounded" -> Lucide.LayoutGrid
+        "manage_accounts_rounded" -> Lucide.User
         "person_add_rounded" -> Lucide.UserPlus
         "people_outline_rounded" -> Lucide.Users
-        "notifications_active_rounded" -> Lucide.BellRing
+        "notifications_active_rounded" -> Lucide.Bell
         "notifications_off_rounded" -> Lucide.BellOff
 
         else -> Lucide.Circle
