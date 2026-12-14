@@ -159,7 +159,7 @@ object AppIcons {
     "calendar_month" to 58905,
     "arrow_back" to 58881,
     "bookmark_rounded" to 58882,
-    "bookmark_border_rounded" to 58883
+    "bookmark_border_rounded" to 58883,
     )
 
     fun glyph(name: String): String {
