@@ -215,14 +215,37 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                         if (mode == "scroll") {
                             LazyColumn(Modifier.fillMaxSize()) {
                                 itemsIndexed(images) { _, img ->
-                                    AsyncImage(model = ApiClient.resolveUrl(img), contentDescription = null, modifier = Modifier.fillMaxWidth().clickable { showControls = !showControls }, contentScale = ContentScale.FillWidth)
+                                    AsyncImage(
+                                        model = ApiClient.resolveUrl(img),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxWidth().clickable(
+                                            indication = null,
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                        ) { showControls = !showControls },
+                                        contentScale = ContentScale.FillWidth
+                                    )
                                 }
+                                item { Spacer(Modifier.height(80.dp)) }
                             }
                         } else {
                             val pagerState = rememberPagerState(pageCount = { images.size })
                             LaunchedEffect(pagerState.currentPage, chapterIndex) { ReadingStore.saveProgress(context, progressKey, chapterIndex, pagerState.currentPage) }
-                            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                                AsyncImage(model = ApiClient.resolveUrl(images[page]), contentDescription = null, modifier = Modifier.fillMaxSize().clickable { showControls = !showControls }, contentScale = ContentScale.Fit)
+                            Box(Modifier.fillMaxSize()) {
+                                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                                    AsyncImage(model = ApiClient.resolveUrl(images[page]), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                }
+                                val tapL = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val tapM = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val tapR = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                Row(Modifier.fillMaxSize()) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapL) {
+                                        scope.launch { val prev = pagerState.currentPage - 1; if (prev >= 0) pagerState.animateScrollToPage(prev) else if (chapterIndex > 0) openChapter(chapterIndex - 1) }
+                                    })
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapM) { showControls = !showControls })
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapR) {
+                                        scope.launch { val next = pagerState.currentPage + 1; if (next < images.size) pagerState.animateScrollToPage(next) else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
+                                    })
+                                }
                             }
                             Text("${pagerState.currentPage + 1}/${images.size}", color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp).background(Color.Black.copy(alpha = 0.45f), shape = MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp))
                         }

@@ -261,12 +261,15 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                     }
                                 }
                                 // 点击区域：左/中/右（对齐参考的翻页交互）
+                                val tapInteractionLeft = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val tapInteractionMid = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val tapInteractionRight = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Row(Modifier.fillMaxSize()) {
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionLeft) {
                                         scope.launch { val prev = pagerState.currentPage - 1; if (prev >= 0) pagerState.animateScrollToPage(prev) else if (chapterIndex > 0) openChapter(chapterIndex - 1) }
                                     })
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { showOverlay = !showOverlay })
-                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionMid) { showOverlay = !showOverlay })
+                                    Box(Modifier.weight(1f).fillMaxHeight().clickable(indication = null, interactionSource = tapInteractionRight) {
                                         scope.launch { val next = pagerState.currentPage + 1; if (next < pages.size) pagerState.animateScrollToPage(next) else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
                                     })
                                 }
