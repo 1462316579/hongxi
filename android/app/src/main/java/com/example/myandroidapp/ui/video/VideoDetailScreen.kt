@@ -361,7 +361,8 @@ fun VideoDetailScreen(
                                                     val target = (startPos + delta).coerceIn(0L, dur)
                                                     exoPlayer.seekTo(target)
                                                     playerPos = target
-                                                    gestureHint = "进度 ${formatMs(target)} / ${formatMs(dur)}"
+                                                    val diffSec = ((target - startPos) / 1000L).toInt()
+                                                    gestureHint = if (diffSec >= 0) "快进 ${kotlin.math.abs(diffSec)}秒  ${formatMs(target)}/${formatMs(dur)}" else "快退 ${kotlin.math.abs(diffSec)}秒  ${formatMs(target)}/${formatMs(dur)}"
                                                 }
                                             }
                                             "brightness" -> {
