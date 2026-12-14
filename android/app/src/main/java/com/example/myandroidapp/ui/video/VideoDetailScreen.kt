@@ -871,12 +871,17 @@ fun VideoDetailScreen(
     if (showDownloadSheet) {
         ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
             var reverse by remember { mutableStateOf(false) }
+            var selectMode by remember { mutableStateOf(false) }
+            val selectedSet = remember { mutableStateListOf<Int>() }
             val displayEpisodes = if (reverse) episodes.mapIndexed { i, e -> i to e }.reversed() else episodes.mapIndexed { i, e -> i to e }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("下载", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(if (reverse) "↓ 倒序" else "↑ 正序", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { reverse = !reverse })
-                    Spacer(Modifier.width(10.dp))
+                    Text(if (selectMode) "完成" else "多选", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                        selectMode = !selectMode
+                        if (!selectMode) selectedSet.clear()
+                    }.padding(horizontal = 8.dp))
+                    Text(if (reverse) "↓ 倒序" else "↑ 正序", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { reverse = !reverse }.padding(horizontal = 8.dp))
                     Text("关闭", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { showDownloadSheet = false })
                 }
                 Spacer(Modifier.height(8.dp))
@@ -892,33 +897,44 @@ fun VideoDetailScreen(
                     items(displayEpisodes.size) { i ->
                         val (idx, ep) = displayEpisodes[i]
                         val selected = idx == episodeIndex
+                        val checked = selectedSet.contains(idx)
                         Box(
                             modifier = Modifier
-                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                .background(
+                                    when {
+                                        checked -> Color(0xFFDFF5EA)
+                                        selected -> Color(0xFFEAF7F1)
+                                        else -> Color(0xFFF5F6F8)
+                                    }, RoundedCornerShape(10.dp)
+                                )
                                 .clickable {
-                                    episodeIndex = idx
-                                    val epName = ep.name.ifBlank { "第${idx + 1}集" }
-                                    android.widget.Toast.makeText(context, "正在解析下载地址...", android.widget.Toast.LENGTH_SHORT).show()
-                                    scope.launch {
-                                        val resolved = repo.resolvePlayUrl(
-                                            rawUrl = ep.url.trim(),
-                                            from = source?.code.orEmpty(),
-                                            mid = 1,
-                                            needsParse = source?.needsParse == true,
-                                            parseApi = source?.parseUrl.orEmpty(),
-                                        )
-                                        if (resolved.isBlank()) {
-                                            android.widget.Toast.makeText(context, "解析失败：$epName", android.widget.Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved)
-                                            android.widget.Toast.makeText(context, "已加入下载：$epName", android.widget.Toast.LENGTH_SHORT).show()
+                                    if (selectMode) {
+                                        if (checked) selectedSet.remove(idx) else selectedSet.add(idx)
+                                    } else {
+                                        episodeIndex = idx
+                                        val epName = ep.name.ifBlank { "第${idx + 1}集" }
+                                        android.widget.Toast.makeText(context, "正在解析下载地址...", android.widget.Toast.LENGTH_SHORT).show()
+                                        scope.launch {
+                                            val resolved = repo.resolvePlayUrl(
+                                                rawUrl = ep.url.trim(),
+                                                from = source?.code.orEmpty(),
+                                                mid = 1,
+                                                needsParse = source?.needsParse == true,
+                                                parseApi = source?.parseUrl.orEmpty(),
+                                            )
+                                            if (resolved.isBlank()) {
+                                                android.widget.Toast.makeText(context, "解析失败：$epName", android.widget.Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                com.example.myandroidapp.data.download.DownloadManager.enqueue(context, "${detail?.vodName.orEmpty()}-$epName", resolved)
+                                                android.widget.Toast.makeText(context, "已加入下载：$epName", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     }
                                 }
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(ep.name.ifBlank { "第${idx + 1}集" }, color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ep.name.ifBlank { "第${idx + 1}集" }, color = if (checked || selected) Color(0xFF2FA36B) else Color(0xFF374151), fontWeight = if (checked || selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -927,11 +943,12 @@ fun VideoDetailScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
-                            if (episodes.isEmpty()) return@Button
-                            android.widget.Toast.makeText(context, "开始批量解析下载（共${episodes.size}集）", android.widget.Toast.LENGTH_SHORT).show()
+                            val targets = if (selectMode && selectedSet.isNotEmpty()) episodes.mapIndexed { idx, ep -> idx to ep }.filter { it.first in selectedSet } else episodes.mapIndexed { idx, ep -> idx to ep }
+                            if (targets.isEmpty()) return@Button
+                            android.widget.Toast.makeText(context, "开始批量解析下载（共${targets.size}集）", android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {
                                 var ok = 0
-                                episodes.forEachIndexed { idx, ep ->
+                                targets.forEach { (idx, ep) ->
                                     val epName = ep.name.ifBlank { "第${idx + 1}集" }
                                     val resolved = repo.resolvePlayUrl(
                                         rawUrl = ep.url.trim(),
@@ -945,13 +962,13 @@ fun VideoDetailScreen(
                                         ok++
                                     }
                                 }
-                                android.widget.Toast.makeText(context, "批量下载已加入：$ok/${episodes.size}", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, "批量下载已加入：$ok/${targets.size}", android.widget.Toast.LENGTH_SHORT).show()
                                 showDownloadSheet = false
                             }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp)
-                    ) { Text("全部下载") }
+                    ) { Text(if (selectMode && selectedSet.isNotEmpty()) "下载已选(${selectedSet.size})" else "全部下载") }
                     OutlinedButton(
                         onClick = { showDownloadSheet = false; onOpenDownloads() },
                         modifier = Modifier.weight(1f),
