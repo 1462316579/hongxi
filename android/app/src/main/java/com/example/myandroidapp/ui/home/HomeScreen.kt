@@ -442,13 +442,20 @@ fun HomeScreen(
                     }
                 }
                 else -> {
+                    val gridRows = categoryItems.chunked(2)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(categoryItems, key = { "cat-${it.vodId}" }) { item ->
-                            VideoRow(item = item, onClick = { onOpenVideo(item.vodId) })
+                        items(gridRows.size, key = { "catrow-$it-${gridRows[it].firstOrNull()?.vodId ?: 0}" }) { rowIndex ->
+                            val row = gridRows[rowIndex]
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                row.forEach { item ->
+                                    Box(Modifier.weight(1f)) { VideoGridCard(item = item, onClick = { onOpenVideo(item.vodId) }) }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                         if (categoryItems.isEmpty()) {
                             item { Text("该分类暂无内容") }
@@ -638,6 +645,41 @@ private fun CategoryVideoCard(item: VideoItem, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun VideoGridCard(item: VideoItem, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            AsyncImage(
+                model = ApiClient.resolveUrl(item.vodPic),
+                contentDescription = item.vodName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            if (item.vodRemarks.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(item.vodRemarks, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(item.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        val sub = item.vodArea.ifBlank { item.vodYear }.ifBlank { item.vodRemarks }
+        if (sub.isNotBlank()) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
