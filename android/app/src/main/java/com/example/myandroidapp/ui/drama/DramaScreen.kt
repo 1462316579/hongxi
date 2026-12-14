@@ -140,25 +140,6 @@ fun DramaScreen(
                 gridState = gridState,
             )
         }
-
-        // 剧集页面右下角「一起看」入口（maccms10-app 对齐）
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 16.dp)
-                .size(76.dp)
-                .shadow(10.dp, CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFFFF9A9E), Color(0xFFF6416C))))
-                .clickable { onOpenWatchTogether() },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AppIcon("people_alt_rounded", contentDescription = "一起看", tint = Color.White, size = 28.sp)
-                Spacer(Modifier.height(2.dp))
-                Text("一起看", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
     }
 }
 
