@@ -76,6 +76,24 @@ import com.example.myandroidapp.ui.video.VideoDetailScreen
 import com.example.myandroidapp.ui.theme.MyAndroidAppTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            && com.example.myandroidapp.ui.reading.VolumeKeyBus.enabled
+        ) {
+            com.example.myandroidapp.ui.reading.VolumeKeyBus.emit(keyCode)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            && com.example.myandroidapp.ui.reading.VolumeKeyBus.enabled
+        ) {
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SessionManager.init(applicationContext)

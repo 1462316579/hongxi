@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +91,14 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
     var showOverlay by remember { mutableStateOf(false) }
     var isFav by remember { mutableStateOf(false) }
     var chapterProgress by remember { mutableFloatStateOf(0f) }
+    var pagedTurn by remember { mutableStateOf<((Boolean) -> Unit)?>(null) } // true=next
+
+    LaunchedEffect(volumeKeyPaging, showOverlay) {
+        VolumeKeyBus.enabled = volumeKeyPaging && !showOverlay
+    }
+    DisposableEffect(Unit) {
+        onDispose { VolumeKeyBus.enabled = false }
+    }
 
     fun savePrefs() {
         context.getSharedPreferences("novel_reader", 0).edit()
@@ -211,6 +220,36 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
         ReadingStore.saveProgress(context, progressKey, chapterIndex, scrollState.value)
     }
 
+    val showOverlayState = rememberUpdatedState(showOverlay)
+    val volumeKeyPagingState = rememberUpdatedState(volumeKeyPaging)
+    LaunchedEffect(Unit) {
+        VolumeKeyBus.events.collect { keyCode ->
+            if (!volumeKeyPagingState.value) return@collect
+            if (showOverlayState.value) return@collect
+            val next = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+            if (turnMode == TurnMode.Vertical || chapterText.isBlank()) {
+                val maxV = scrollState.maxValue
+                if (next) {
+                    if (scrollState.value >= maxV - 10) {
+                        if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1)
+                    } else {
+                        val delta = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(200)
+                        scope.launch { scrollState.animateScrollTo((scrollState.value + delta).coerceAtMost(maxV)) }
+                    }
+                } else {
+                    if (scrollState.value <= 10) {
+                        if (chapterIndex > 0) openChapter(chapterIndex - 1)
+                    } else {
+                        val delta = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(200)
+                        scope.launch { scrollState.animateScrollTo((scrollState.value - delta).coerceAtLeast(0)) }
+                    }
+                }
+            } else {
+                pagedTurn?.invoke(next)
+            }
+        }
+    }
+
     val current = chapters.getOrNull(chapterIndex)
     val pages = remember(chapterText, fontSize) {
         if (chapterText.isBlank()) emptyList() else splitNovelPages(chapterText, charsPerPage = max(300, (1200 - (fontSize - 16).toInt() * 30)))
@@ -249,9 +288,55 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                         } else {
                             val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
                             LaunchedEffect(chapterIndex, chapterText) { if (pages.isNotEmpty()) pagerState.scrollToPage(0) }
+                            LaunchedEffect(pagerState, pages.size, chapterIndex, chapters.size) {
+                                pagedTurn = { next ->
+                                    scope.launch {
+                                        if (next) {
+                                            val np = pagerState.currentPage + 1
+                                            if (np < pages.size) pagerState.animateScrollToPage(np)
+                                            else if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1)
+                                        } else {
+                                            val pp = pagerState.currentPage - 1
+                                            if (pp >= 0) pagerState.animateScrollToPage(pp)
+                                            else if (chapterIndex > 0) openChapter(chapterIndex - 1)
+                                        }
+                                    }
+                                }
+                            }
                             Box(Modifier.fillMaxSize()) {
                                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = true) { p ->
-                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp)) {
+                                    val pageOffset = ((pagerState.currentPage - p) + pagerState.currentPageOffsetFraction)
+                                    val isSimulation = turnMode == TurnMode.Simulation
+                                    val isCover = turnMode == TurnMode.Cover
+                                    Column(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                when {
+                                                    isSimulation -> {
+                                                        // 仿真翻页：翻转+阴影感（近似书页翻动）
+                                                        val rot = (pageOffset * 30f).coerceIn(-30f, 30f)
+                                                        rotationY = rot
+                                                        cameraDistance = 12f * density
+                                                        val scale = 1f - (kotlin.math.abs(pageOffset) * 0.06f).coerceIn(0f, 0.06f)
+                                                        scaleX = scale
+                                                        scaleY = scale
+                                                        shadowElevation = if (kotlin.math.abs(pageOffset) > 0.01f) 8f else 0f
+                                                    }
+                                                    isCover -> {
+                                                        // 覆盖：当前页上层滑动感
+                                                        translationX = if (pageOffset < 0) size.width * pageOffset else 0f
+                                                        alpha = if (pageOffset > 1f || pageOffset < -1f) 0f else 1f
+                                                    }
+                                                    else -> {
+                                                        // 平移：默认 pager 平移
+                                                    }
+                                                }
+                                            }
+                                            .background(bg)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(horizontal = 18.dp, vertical = 24.dp)
+                                    ) {
                                         if (p == 0) {
                                             Text(current?.name ?: title, fontSize = (fontSize + 2).sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = ((fontSize + 2) * 1.35f).sp)
                                             Spacer(Modifier.height(16.dp))
