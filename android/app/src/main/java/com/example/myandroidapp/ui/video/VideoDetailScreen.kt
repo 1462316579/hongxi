@@ -11,6 +11,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -57,6 +59,7 @@ fun VideoDetailScreen(
     onBack: () -> Unit,
     onOpenComments: (Int, Int) -> Unit = { _, _ -> },
     onWatchTogether: (Int, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onBrowseWatchRooms: (Int, String) -> Unit = { _, _ -> },
     onOpenVideo: (Int) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
 ) {
@@ -683,7 +686,13 @@ fun VideoDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
-                                ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName, resolvedPlayUrl, episodeIndex) }, modifier = Modifier.weight(1f))
+                                ActionIcon(
+                                    "group_rounded",
+                                    "建房间",
+                                    onClick = { onWatchTogether(vodId, detail!!.vodName, resolvedPlayUrl, episodeIndex) },
+                                    onLongClick = { onBrowseWatchRooms(vodId, detail!!.vodName) },
+                                    modifier = Modifier.weight(1f)
+                                )
                                 ActionIcon("share_rounded", "分享", onClick = {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
                                     context.startActivity(Intent.createChooser(shareIntent, "分享"))
@@ -1281,16 +1290,21 @@ private fun formatMs(ms: Long): String {
     return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%02d:%02d", m, sec)
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ActionIcon(
     icon: String,
     label: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     iconTint: androidx.compose.ui.graphics.Color = Color(0xFF374151),
     bgColor: androidx.compose.ui.graphics.Color = Color(0xFFF3F5F8),
     modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.clickable(onClick = onClick)) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
         Box(
             modifier = Modifier.size(44.dp).background(bgColor, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center

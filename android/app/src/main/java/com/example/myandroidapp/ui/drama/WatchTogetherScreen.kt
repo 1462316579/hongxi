@@ -46,6 +46,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WatchTogetherScreen(
+    vodId: Int = 0,
+    vodName: String = "",
     onBack: () -> Unit,
     onCreateRoom: () -> Unit,
     onJoinRoom: (roomId: Int, roomName: String, password: String, vodId: Int, vodName: String, playUrl: String, episodeIndex: Int) -> Unit,
@@ -66,7 +68,7 @@ fun WatchTogetherScreen(
         scope.launch {
             loading = true
             error = null
-            runCatching { repo.fetchRooms(keyword = keyword.trim()) }
+            runCatching { repo.fetchRooms(vodId = vodId.takeIf { it > 0 }, keyword = keyword.trim()) }
                 .onSuccess {
                     rooms = it
                     loading = false
