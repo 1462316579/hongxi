@@ -62,10 +62,8 @@ import com.example.myandroidapp.ui.profile.ScanTvLoginScreen
 import com.example.myandroidapp.ui.profile.SettingsScreen
 import com.example.myandroidapp.ui.profile.TaskCenterScreen
 import com.example.myandroidapp.ui.profile.ThemeSettingsScreen
-import com.example.myandroidapp.ui.reading.ComicDetailScreen
 import com.example.myandroidapp.ui.reading.ComicReaderScreen
 import com.example.myandroidapp.ui.reading.ComicScreen
-import com.example.myandroidapp.ui.reading.NovelDetailScreen
 import com.example.myandroidapp.ui.reading.NovelReaderScreen
 import com.example.myandroidapp.ui.reading.NovelScreen
 import com.example.myandroidapp.ui.home.HomeScreen
@@ -241,24 +239,8 @@ class MainActivity : ComponentActivity() {
 
                         composable("novel") {
                             NovelScreen(onOpenDetail = { id, name, _ ->
-                                navController.navigate("novel/detail/$id?title=${Uri.encode(name)}")
+                                navController.navigate("novel/read/$id?title=${Uri.encode(name)}&chapter=0")
                             })
-                        }
-                        composable(
-                            route = "novel/detail/{id}?title={title}",
-                            arguments = listOf(
-                                navArgument("id") { type = NavType.IntType },
-                                navArgument("title") { type = NavType.StringType; defaultValue = "小说" }
-                            )
-                        ) { backStackEntry ->
-                            val id = backStackEntry.arguments?.getInt("id") ?: 0
-                            val title = backStackEntry.arguments?.getString("title").orEmpty().ifBlank { "小说" }
-                            NovelDetailScreen(
-                                artId = id,
-                                title = title,
-                                onBack = { navController.popBackStack() },
-                                onRead = { chapterIndex -> navController.navigate("novel/read/$id?title=${Uri.encode(title)}&chapter=$chapterIndex") }
-                            )
                         }
                         composable(
                             route = "novel/read/{id}?title={title}&chapter={chapter}",
@@ -276,24 +258,8 @@ class MainActivity : ComponentActivity() {
 
                         composable("comic") {
                             ComicScreen(onOpenDetail = { id, name, _ ->
-                                navController.navigate("comic/detail/$id?title=${Uri.encode(name)}")
+                                navController.navigate("comic/read/$id?title=${Uri.encode(name)}&chapter=0")
                             })
-                        }
-                        composable(
-                            route = "comic/detail/{id}?title={title}",
-                            arguments = listOf(
-                                navArgument("id") { type = NavType.IntType },
-                                navArgument("title") { type = NavType.StringType; defaultValue = "漫画" }
-                            )
-                        ) { backStackEntry ->
-                            val id = backStackEntry.arguments?.getInt("id") ?: 0
-                            val title = backStackEntry.arguments?.getString("title").orEmpty().ifBlank { "漫画" }
-                            ComicDetailScreen(
-                                mangaId = id,
-                                title = title,
-                                onBack = { navController.popBackStack() },
-                                onRead = { chapterIndex -> navController.navigate("comic/read/$id?title=${Uri.encode(title)}&chapter=$chapterIndex") }
-                            )
                         }
                         composable(
                             route = "comic/read/{id}?title={title}&chapter={chapter}",
