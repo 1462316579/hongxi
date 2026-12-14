@@ -323,16 +323,21 @@ fun DramaFeedCard(
             }
         }
 
-        // 右侧操作列（对齐短剧Feed常见布局）
+        // 右侧操作列（对齐参考：换源/收藏/评论/点赞/下载/分享）
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 12.dp, bottom = 120.dp),
+                .padding(end = 12.dp, bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showSettings = true }) {
+                AppIcon("swap_horiz_rounded", contentDescription = "换源", tint = Color.White, size = 30.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("换源", color = Color.White, fontSize = 11.sp)
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
-                AppIcon("favorite_border", contentDescription = "收藏", tint = Color.White, size = 30.sp)
+                AppIcon("star_outline", contentDescription = "收藏", tint = Color.White, size = 30.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("收藏", color = Color.White, fontSize = 11.sp)
             }
@@ -340,6 +345,16 @@ fun DramaFeedCard(
                 AppIcon("chat_bubble_outline_rounded", contentDescription = "评论", tint = Color.White, size = 28.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("评论", color = Color.White, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
+                AppIcon("favorite_border", contentDescription = "点赞", tint = Color.White, size = 30.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("点赞", color = Color.White, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
+                AppIcon("download_rounded", contentDescription = "下载", tint = Color.White, size = 30.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("下载", color = Color.White, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { }) {
                 AppIcon("share_rounded", contentDescription = "分享", tint = Color.White, size = 28.sp)
@@ -352,8 +367,16 @@ fun DramaFeedCard(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 76.dp, bottom = 28.dp)
+                .padding(start = 16.dp, end = 84.dp, bottom = 28.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            ) {
+                AppIcon("playlist_play_rounded", contentDescription = null, tint = Color.White, size = 18.sp)
+            }
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = item.vodName.ifBlank { "未命名短剧" },
                 color = Color.White,
@@ -362,45 +385,26 @@ fun DramaFeedCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
-            val meta = listOfNotNull(
-                item.vodRemarks.takeIf { it.isNotBlank() },
-                item.vodYear.takeIf { it.isNotBlank() },
-                item.vodArea.takeIf { it.isNotBlank() },
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Text(meta, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(8.dp))
-            if (detail?.vodBlurb?.isNotBlank() == true) {
-                Text(
-                    detail?.vodBlurb ?: "",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { onOpenDetail(item.vodId) }
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.Black.copy(alpha = 0.35f),
+                modifier = Modifier.clickable { onOpenDetail(item.vodId) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    AppIcon("play_arrow_rounded", contentDescription = null, tint = Color.White, size = 16.sp)
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "查看详情/选集",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                if (detail != null && episodes.isNotEmpty()) {
-                    Text(
-                        text = "第 ${episodeIndex + 1}/${episodes.size} 集",
+                        text = if (episodes.isNotEmpty()) "观看完整短剧·全${episodes.size}集" else "观看完整短剧",
                         color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
                     )
+                    Spacer(Modifier.width(10.dp))
+                    AppIcon("chevron_right_rounded", contentDescription = null, tint = Color.White, size = 16.sp)
                 }
             }
         }
