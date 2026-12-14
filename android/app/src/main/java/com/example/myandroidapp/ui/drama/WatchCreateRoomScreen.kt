@@ -1,45 +1,38 @@
 package com.example.myandroidapp.ui.drama
 
-import com.example.myandroidapp.ui.icon.AppIcon
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.example.myandroidapp.R
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myandroidapp.R
 import com.example.myandroidapp.data.model.VideoItem
 import com.example.myandroidapp.data.repository.DramaRepository
 import com.example.myandroidapp.data.repository.WatchTogetherRepository
 import com.example.myandroidapp.data.session.SessionManager
-import com.google.gson.JsonObject
+import com.example.myandroidapp.ui.icon.AppIcon
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,32 +46,39 @@ fun WatchCreateRoomScreen(
     val dramaRepo = remember { DramaRepository() }
     val watchRepo = remember { WatchTogetherRepository() }
     val scope = rememberCoroutineScope()
-
     val defaultUserName = SessionManager.user?.displayName?.ifBlank { "我" } ?: "我"
-    var roomName by remember { mutableStateOf(if (initialVodName.isNotBlank()) "${defaultUserName}的一起看" else "") }
+
+    var title by remember { mutableStateOf(if (initialVodName.isNotBlank()) "${defaultUserName}的一起看" else "") }
     var password by remember { mutableStateOf("") }
-    var keyword by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var obscure by remember { mutableStateOf(true) }
     var selectedVodId by remember { mutableStateOf(initialVodId) }
     var selectedVodName by remember { mutableStateOf(initialVodName) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    fun search() {
+    // simple video picker dialog
+    var showPicker by remember { mutableStateOf(false) }
+    var keyword by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+
+    fun doSearch() {
         scope.launch {
-            runCatching { dramaRepo.fetchDramaList(typeId = 0, keyword = keyword.trim(), page = 1, limit = 20) }
+            searching = true
+            runCatching { dramaRepo.fetchDramaList(typeId = 0, keyword = keyword.trim(), page = 1, limit = 30) }
                 .onSuccess { (list, _) -> results = list }
                 .onFailure { message = it.message ?: "搜索失败" }
+            searching = false
         }
     }
 
     fun create() {
         if (busy) return
         val vodId = selectedVodId
-        if (vodId <= 0) { message = "请先选择剧集"; return }
-        val userName = SessionManager.user?.displayName?.ifBlank { "我" } ?: "我"
-        val name = roomName.trim().ifBlank { "${userName}的一起看" }
-        val pwd = password.trim()
+        if (vodId <= 0) { message = "请先选择视频"; return }
+        val name = title.trim()
+        if (name.isEmpty()) { message = "请输入房间标题"; return }
+        val pwd = password
         if (pwd.isNotEmpty() && (pwd.length < 6 || pwd.length > 20)) { message = "房间密码需为6-20位"; return }
         busy = true
         message = null
@@ -88,7 +88,7 @@ fun WatchCreateRoomScreen(
                     roomName = name,
                     vodId = vodId,
                     vodName = selectedVodName,
-                    userName = userName,
+                    userName = defaultUserName,
                     password = pwd,
                 )
             }.onSuccess { res ->
@@ -116,71 +116,180 @@ fun WatchCreateRoomScreen(
         }
     }
 
-    Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("创建一起看房间") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        AppIcon("arrow_back_rounded", contentDescription = "返回")
-                    }
-                }
-            )
-        }
-    ) { inner ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .statusBarsPadding()
         ) {
-            item {
-                Spacer(Modifier.height(4.dp))
-                Image(
-                    painter = painterResource(id = R.drawable.watch_create_cover),
-                    contentDescription = "一起看封面",
-                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop
+            // 顶部栏（对齐 maccms10-app：返回 + 居中“创建房间” + 右占位）
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    AppIcon("arrow_back_rounded", contentDescription = "返回", size = 20.sp)
+                }
+                Text(
+                    "创建房间",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(12.dp))
-                Text("已选剧集：${selectedVodName.ifBlank { "未选择" }}", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(value = roomName, onValueChange = { roomName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("房间标题") }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("房间密码（可选，6-20位）") }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = keyword, onValueChange = { keyword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("搜索剧集") }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { search() }) { Text("搜索剧集") }
-                    Button(onClick = { create() }, enabled = !busy) { Text(if (busy) "创建中..." else "创建房间") }
-                }
-                if (message != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(message ?: "", color = MaterialTheme.colorScheme.error)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("选择剧集（点击选择）", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.width(40.dp))
             }
-            items(results, key = { it.vodId }) { item ->
-                Column(
+
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+            ) {
+                // 封面图（对齐 maccms10-app：id.jpg，16:9，圆角16，覆盖文案）
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            selectedVodId = item.vodId
-                            selectedVodName = item.vodName
-                            if (roomName.isBlank()) roomName = "${item.vodName} 一起看"
-                        }
-                        .padding(vertical = 10.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(16.dp))
                 ) {
-                    Text(item.vodName, fontWeight = if (selectedVodId == item.vodId) FontWeight.Bold else FontWeight.Normal)
-                    Text(item.vodRemarks.ifBlank { item.vodYear }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Image(
+                        painter = painterResource(id = R.drawable.watch_create_cover),
+                        contentDescription = "封面",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+                    Text(
+                        text = "房间名: ${title.trim().ifEmpty { "未命名" }}",
+                        modifier = Modifier.padding(start = 14.dp, top = 14.dp),
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (selectedVodName.isNotBlank()) {
+                        Text(
+                            text = selectedVodName,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp, end = 14.dp),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Text("房间标题", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("请输入房间标题") },
+                        leadingIcon = { AppIcon("edit_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "选择视频",
+                        modifier = Modifier.clickable { showPicker = true }.padding(horizontal = 10.dp, vertical = 12.dp),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Spacer(Modifier.height(18.dp))
+                Text("房间密码", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(10.dp))
+                val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White.copy(alpha = 0.14f) else Color(0xFFE7E9EE)
+                val fieldBg = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xCC1A1F34) else Color.White
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(fieldBg, RoundedCornerShape(14.dp))
+                        .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppIcon("lock_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.sp)
+                    Spacer(Modifier.width(8.dp))
+                    BasicTextField(
+                        value = password,
+                        onValueChange = { if (it.length <= 20) password = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        visualTransformation = if (obscure) PasswordVisualTransformation() else VisualTransformation.None,
+                        decorationBox = { innerTextField ->
+                            if (password.isEmpty()) Text("请输入房间密码(6-20位)（选填）", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            innerTextField()
+                        }
+                    )
+                    IconButton(onClick = { obscure = !obscure }, modifier = Modifier.size(28.dp)) {
+                        AppIcon(if (obscure) "visibility_off" else "visibility_outlined", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.sp)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                    Text("${password.length}/20", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                if (!message.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(message ?: "", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                }
+
+                Spacer(Modifier.height(28.dp))
+                Button(
+                    onClick = { create() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B1E1E), contentColor = Color.White)
+                ) {
+                    Text(if (busy) "创建中..." else "立即创建", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
-}
 
-private fun JsonObject.str(key: String): String = get(key)?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-private fun JsonObject.int(key: String): Int = get(key)?.takeIf { !it.isJsonNull }?.let { runCatching { it.asInt }.getOrNull() ?: runCatching { it.asString.toInt() }.getOrNull() } ?: 0
-private fun JsonObject.obj(key: String): JsonObject = get(key)?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject()
+    if (showPicker) {
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("选择视频") },
+            text = {
+                Column {
+                    OutlinedTextField(value = keyword, onValueChange = { keyword = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("搜索视频") }, singleLine = true)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { doSearch() }, enabled = !searching) { Text(if (searching) "搜索中..." else "搜索") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                        results.forEach { item ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable {
+                                    selectedVodId = item.vodId
+                                    selectedVodName = item.vodName
+                                    if (title.isBlank()) title = item.vodName
+                                    showPicker = false
+                                }.padding(vertical = 10.dp)
+                            ) {
+                                Text(item.vodName, fontWeight = if (selectedVodId == item.vodId) FontWeight.Bold else FontWeight.Normal)
+                                Text(item.vodRemarks.ifBlank { item.vodYear }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPicker = false }) { Text("关闭") } }
+        )
+    }
+}
