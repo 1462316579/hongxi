@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +67,8 @@ fun VideoDetailScreen(
     var showSourceSheet by remember { mutableStateOf(false) }
     var showEpisodeSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
-    var resolvedPlayUrl by remember { mutableStateOf("") } // 0详情 1评论 2剧评
+    var resolvedPlayUrl by remember { mutableStateOf("") }
+    var playing by remember { mutableStateOf(false) } // 0详情 1评论 2剧评
 
     // comments
     var commentsLoading by remember { mutableStateOf(false) }
@@ -210,33 +212,71 @@ fun VideoDetailScreen(
             detail == null -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("无数据") }
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
-                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
+                    var showPlayerControls by remember { mutableStateOf(true) }
+                    var playerPos by remember { mutableLongStateOf(0L) }
+                    var playerDur by remember { mutableLongStateOf(0L) }
+                    LaunchedEffect(showPlayerControls) {
+                        while (showPlayerControls) {
+                            playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                            playerDur = exoPlayer.duration.coerceAtLeast(0L)
+                            playing = exoPlayer.isPlaying
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).clickable { showPlayerControls = !showPlayerControls }) {
+                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
                         if (buffering && playError == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
                         if (playError != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Text(playError ?: "", color = Color.White); Spacer(Modifier.height(8.dp)); Button(onClick = { retryNonce++ }) { Text("重试") } }
 
-                        // 顶部返回/分享覆盖（贴近参考页播放器上方操作）
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(72.dp)
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)
-                                    )
+                        if (showPlayerControls) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
+                            // 顶部渐变 + 返回/分享
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                                    .align(Alignment.TopCenter)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                                Text(detail?.vodName ?: "", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                IconButton(onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
+                                    context.startActivity(Intent.createChooser(shareIntent, "分享"))
+                                }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
+                            }
+
+                            // 中间播放/暂停
+                            IconButton(
+                                onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                                modifier = Modifier.align(Alignment.Center).size(56.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                            ) {
+                                AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = if (playing) "暂停" else "播放", tint = Color.White, size = 32.sp)
+                            }
+
+                            // 底部控制
+                            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                val dur = playerDur.coerceAtLeast(0L)
+                                val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
+                                Slider(
+                                    value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
+                                    onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF2FA36B), inactiveTrackColor = Color.White.copy(alpha = 0.35f))
                                 )
-                                .align(Alignment.TopCenter)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
-                                context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                            }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
+                                    Text(" / ", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
+                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text(if (playing) "暂停" else "播放", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -446,59 +486,90 @@ fun VideoDetailScreen(
 
                                 if (detail!!.vodContent.isNotBlank()) {
                                     Spacer(Modifier.height(16.dp))
-                                    Text("简介", fontWeight = FontWeight.SemiBold)
+                                    Text("简介", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                                     Spacer(Modifier.height(8.dp))
-                                    Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (recommendItems.isNotEmpty()) {
-                                    Spacer(Modifier.height(16.dp))
-                                    Text("猜你喜欢", fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(8.dp))
+                                    Text(detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp)
                                 }
                             }
                         }
                         if (recommendItems.isNotEmpty()) {
                             item {
-                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    items(recommendItems, key = { "rec-${it.vodId}" }) { item ->
-                                        Column(modifier = Modifier.width(110.dp).clickable { onOpenVideo(item.vodId) }) {
-                                            coil.compose.AsyncImage(model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(item.vodPic), contentDescription = item.vodName, modifier = Modifier.height(150.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(item.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+                                        Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                                            AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("猜你喜欢", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        items(recommendItems, key = { "rec-${it.vodId}" }) { rec ->
+                                            Column(modifier = Modifier.width(112.dp).clickable { onOpenVideo(rec.vodId) }) {
+                                                Box(modifier = Modifier.fillMaxWidth().height(152.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                                    coil.compose.AsyncImage(
+                                                        model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(rec.vodPic),
+                                                        contentDescription = rec.vodName,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                                    )
+                                                    if (rec.vodRemarks.isNotBlank()) {
+                                                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))))) {
+                                                            Text(rec.vodRemarks, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), maxLines = 1)
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(rec.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                            }
                                         }
                                     }
+                                    Spacer(Modifier.height(16.dp))
                                 }
-                                Spacer(Modifier.height(16.dp))
                             }
                         }
                     }
                     1 -> {
                         item {
-                            Column(Modifier.padding(16.dp)) {
-                                if (replyTo != null) {
-                                    Text("回复 @$replyName", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable { replyTo = null; replyName = "" })
-                                    Spacer(Modifier.height(6.dp))
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(
-                                        value = commentInput,
-                                        onValueChange = { commentInput = it },
-                                        modifier = Modifier.weight(1f),
-                                        placeholder = { Text(if (replyTo != null) "回复评论..." else "说点什么...") },
-                                        maxLines = 3
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Button(onClick = {
-                                        val text = commentInput.trim()
-                                        if (text.isBlank()) return@Button
-                                        scope.launch {
-                                            runCatching {
-                                                api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
-                                            }.onSuccess {
-                                                commentInput = ""; replyTo = null; replyName = ""; loadComments()
-                                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 1.dp
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    if (replyTo != null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("回复 @$replyName", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.clickable { replyTo = null; replyName = "" })
                                         }
-                                    }) { Text("发送") }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = commentInput,
+                                            onValueChange = { commentInput = it },
+                                            modifier = Modifier.weight(1f),
+                                            placeholder = { Text(if (replyTo != null) "回复 $replyName..." else "说点什么...") },
+                                            maxLines = 3,
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(
+                                            onClick = {
+                                                val text = commentInput.trim()
+                                                if (text.isBlank()) return@Button
+                                                scope.launch {
+                                                    runCatching {
+                                                        api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
+                                                    }.onSuccess {
+                                                        commentInput = ""; replyTo = null; replyName = ""; loadComments()
+                                                    }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) { Text("发送") }
+                                    }
                                 }
                             }
                         }
@@ -663,6 +734,14 @@ fun VideoDetailScreen(
     }
 }
 
+private fun formatMs(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val sec = total % 60
+    return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%02d:%02d", m, sec)
+}
+
 @Composable
 private fun ActionIcon(
     icon: String,
@@ -693,6 +772,13 @@ private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, o
     val uid = c.get("user_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val myId = SessionManager.user?.id ?: 0
     val initial = name.trim().firstOrNull()?.toString() ?: "用"
+    val replies = when {
+        c.get("children")?.isJsonArray == true -> c.getAsJsonArray("children")
+        c.get("reply")?.isJsonArray == true -> c.getAsJsonArray("reply")
+        c.get("replies")?.isJsonArray == true -> c.getAsJsonArray("replies")
+        c.get("sub")?.isJsonArray == true -> c.getAsJsonArray("sub")
+        else -> com.google.gson.JsonArray()
+    }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
@@ -717,6 +803,27 @@ private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, o
                     Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onReply))
                     if (myId > 0 && uid == myId) {
                         Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
+                    }
+                }
+
+                if (replies.size() > 0) {
+                    Spacer(Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFF7F8FA), RoundedCornerShape(10.dp)).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        replies.forEach { el ->
+                            val r = el.takeIf { it.isJsonObject }?.asJsonObject ?: return@forEach
+                            val rName = r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
+                            val rContent = r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            val rTo = r.get("reply_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("to_name")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            Text(
+                                text = if (rTo.isNotBlank()) "$rName 回复 $rTo：$rContent" else "$rName：$rContent",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 18.sp
+                            )
+                        }
                     }
                 }
             }
