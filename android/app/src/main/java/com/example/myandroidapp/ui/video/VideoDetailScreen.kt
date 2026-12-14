@@ -728,8 +728,15 @@ fun VideoDetailScreen(
                     }
                     1 -> {
                         item {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("全部评论", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text("${comments.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        item {
                             Surface(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 1.dp
@@ -793,7 +800,18 @@ fun VideoDetailScreen(
                     }
                     2 -> {
                         item {
-                            Column(Modifier.padding(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("全部影评", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text("${reviews.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (avgScore.isNotBlank()) {
+                                    Spacer(Modifier.weight(1f))
+                                    Text("评分 $avgScore", fontSize = 13.sp, color = Color(0xFFFFA726), fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                        item {
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                                 Text("评分：${reviewScore.toInt()} 分", fontWeight = FontWeight.Medium)
                                 Slider(value = reviewScore, onValueChange = { reviewScore = it }, valueRange = 1f..10f, steps = 8)
                                 OutlinedTextField(value = reviewInput, onValueChange = { reviewInput = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("写下你的影评...") }, minLines = 2, maxLines = 4)
