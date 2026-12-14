@@ -102,7 +102,11 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name:
                                     Spacer(Modifier.height(8.dp))
                                     Text(moduleLabel(item.mid), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.height(8.dp))
-                                    Text(item.time, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        if (item.time > 0) java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.time * 1000L)) else "",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 TextButton(enabled = removing[key] != true, onClick = {
                                     removing[key] = true
