@@ -249,7 +249,7 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                     IconButton(onClick = { if (reading) { reading = false; showControls = true } else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = controlFg) }
                                     Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = controlFg)
                                     IconButton(onClick = {
-                                        scope.launch { runCatching { interactionRepo.toggleFavorite(artId, 2) }.onSuccess { isFav = it } }
+                                        scope.launch { runCatching { interactionRepo.toggleFavorite(artId, title, "", mid = 2, currentlyFav = isFav) }.onSuccess { isFav = it } }
                                     }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else controlFg) }
                                     IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录", tint = controlFg) }
                                     IconButton(onClick = {

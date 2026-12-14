@@ -93,8 +93,6 @@ fun ProfileScreen(
         history.clear(); history.addAll(HistoryStore.getAll(context))
         continueItems.clear()
         if (loggedIn) {
-            runCatching { ApiClient.api.getContinueList(limit = 12) }
-                .onSuccess { res -> continueItems.addAll((res.data?.list ?: emptyList()).take(12)) }
             // 云端历史合并（最佳努力）
             runCatching {
                 val merged = HistoryStore.getAll(context).toMutableList()

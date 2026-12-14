@@ -467,7 +467,13 @@ fun VideoDetailScreen(
                         }
                     }
                 }
-                item {
+
+                if (isFullscreen) {
+                    PlayerBlock(Modifier.fillMaxSize())
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
+                        item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssistChip(onClick = {
@@ -868,6 +874,8 @@ fun VideoDetailScreen(
         }
     }
 
+                    }
+                }
     if (showDownloadSheet) {
         ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
             var reverse by remember { mutableStateOf(false) }

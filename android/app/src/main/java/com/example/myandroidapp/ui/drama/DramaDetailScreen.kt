@@ -209,7 +209,7 @@ fun DramaDetailScreen(
                     ) {
                         ActionIconBubble(icon = if (isFav) "favorite_rounded" else "favorite_border", text = if (isFav) "已收藏" else "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) {
                             scope.launch {
-                                runCatching { interactionRepo.toggleFavorite(detail.vodId, 13) }
+                                runCatching { interactionRepo.toggleFavorite(detail.vodId, detail.vodName, detail.vodPic, mid = 13, currentlyFav = isFav) }
                                     .onSuccess { isFav = it; android.widget.Toast.makeText(context, if (it) "已收藏" else "已取消收藏", android.widget.Toast.LENGTH_SHORT).show() }
                                     .onFailure { android.widget.Toast.makeText(context, "操作失败", android.widget.Toast.LENGTH_SHORT).show() }
                             }
