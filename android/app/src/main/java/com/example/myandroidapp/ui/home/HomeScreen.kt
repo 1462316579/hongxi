@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,12 +55,10 @@ fun HomeScreen(
 
     var categories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
     var selectedTypeId by remember { mutableIntStateOf(0) } // 0 = 推荐
-    var hot by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
-    var latest by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var categoryItems by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var noticeText by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun parseList(obj: com.google.gson.JsonObject): List<VideoItem> {
@@ -70,23 +69,6 @@ fun HomeScreen(
             else -> com.google.gson.JsonArray()
         }
         return arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
-    }
-
-    fun loadRecommend() {
-        scope.launch {
-            loading = true; error = null
-            runCatching {
-                val hotRes = api.getHot(limit = 12)
-                val latestRes = api.getClassify(typeId = 0, page = 1, limit = 18)
-                val bannerRes = runCatching { api.getBanners(limit = 6) }.getOrNull()
-                hot = parseList(hotRes)
-                latest = parseList(latestRes)
-                if (bannerRes != null) {
-                    banners = parseList(bannerRes).ifEmpty { parseList(bannerRes) }
-                }
-            }.onFailure { error = it.message }
-            loading = false
-        }
     }
 
     fun loadCategory(typeId: Int) {
@@ -116,14 +98,19 @@ fun HomeScreen(
                 noticeText = title.ifBlank { intro }
             }
         }
-        loadRecommend()
+        launch {
+            runCatching { api.getBanners(limit = 6) }.onSuccess { bannerRes ->
+                banners = parseList(bannerRes)
+            }
+        }
     }
 
     LaunchedEffect(selectedTypeId) {
-        if (selectedTypeId == 0) loadRecommend() else loadCategory(selectedTypeId)
+        if (selectedTypeId != 0) loadCategory(selectedTypeId)
     }
 
     val tabs = listOf(CategoryItem(typeId = 0, typeName = "推荐")) + categories
+    val topCategories = categories.filter { it.typePid == 0 }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -179,13 +166,13 @@ fun HomeScreen(
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIcon("search_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), size = 18.sp)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "今天你想看些什么？",
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = TextOverflow.ellipsis,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                             fontSize = 13.sp
                         )
@@ -197,7 +184,7 @@ fun HomeScreen(
                     IconButton(onClick = onOpenLive, modifier = Modifier.size(34.dp)) {
                         AppIcon("live_tv_rounded", contentDescription = "直播", tint = MaterialTheme.colorScheme.onSurface, size = 26.sp)
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
                 }
                 IconButton(onClick = onOpenSchedule, modifier = Modifier.size(34.dp)) {
                     AppIcon("calendar_month", contentDescription = "排期", tint = MaterialTheme.colorScheme.onSurface, size = 26.sp)
@@ -231,100 +218,118 @@ fun HomeScreen(
             }
 
             when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null && hot.isEmpty() && latest.isEmpty() && categoryItems.isEmpty() -> {
+                selectedTypeId != 0 && loading && categoryItems.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                selectedTypeId != 0 && error != null && categoryItems.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(error ?: "加载失败")
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { if (selectedTypeId == 0) loadRecommend() else loadCategory(selectedTypeId) }) { Text("重试") }
+                            Button(onClick = { loadCategory(selectedTypeId) }) { Text("重试") }
                         }
                     }
                 }
                 selectedTypeId == 0 -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
+                        // 对齐 maccms10-app: 自定义广告位2
                         item {
-                            BannerAdView(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).height(60.dp).clip(RoundedCornerShape(10.dp)))
+                            BannerAdView(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
                         }
+                        // Banner
                         if (banners.isNotEmpty()) {
                             item {
                                 val pagerState = rememberPagerState(pageCount = { banners.size })
-                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                                    Box {
-                                        HorizontalPager(state = pagerState) { page ->
-                                            val b = banners[page]
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(200.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { if (b.vodId > 0) onOpenVideo(b.vodId) }
-                                            ) {
-                                                AsyncImage(
-                                                    model = ApiClient.resolveUrl(b.vodPic),
-                                                    contentDescription = b.vodName,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                                Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
-                                                Text(
-                                                    text = b.vodName,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
-                                                )
-                                            }
+                                Box(modifier = Modifier.padding(8.dp)) {
+                                    HorizontalPager(state = pagerState) { page ->
+                                        val b = banners[page]
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(200.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { if (b.vodId > 0) onOpenVideo(b.vodId) }
+                                        ) {
+                                            AsyncImage(
+                                                model = ApiClient.resolveUrl(b.vodPic),
+                                                contentDescription = b.vodName,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
+                                            Text(
+                                                text = b.vodName,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                                            )
                                         }
-                                        if (banners.size > 1) {
-                                            Row(
-                                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                repeat(banners.size) { i ->
-                                                    val active = pagerState.currentPage == i
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .padding(horizontal = 3.dp)
-                                                            .size(if (active) 8.dp else 6.dp)
-                                                            .clip(RoundedCornerShape(50))
-                                                            .background(if (active) Color.White else Color.White.copy(alpha = 0.45f))
-                                                    )
-                                                }
+                                    }
+                                    if (banners.size > 1) {
+                                        Row(
+                                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            repeat(banners.size) { i ->
+                                                val active = pagerState.currentPage == i
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 3.dp)
+                                                        .size(if (active) 8.dp else 6.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(if (active) Color.White else Color.White.copy(alpha = 0.45f))
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                        if (hot.isNotEmpty()) {
-                            item { SectionTitle("热门推荐", onMore = onOpenRanking) }
+                        // 对齐 maccms10-app: 广告位0/1
+                        item {
+                            BannerAdView(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
+                        }
+                        item { Spacer(Modifier.height(4.dp)) }
+
+                        // 分类模块（对齐 maccms10-app：每个顶级分类一个模块；电影前插入热播）
+                        topCategories.forEach { cat ->
+                            if (cat.typeName.contains("电影")) {
+                                item(key = "hot-section") {
+                                    CategorySection(
+                                        title = "热播",
+                                        typeId = -1,
+                                        onItemTap = onOpenVideo,
+                                        onMoreTap = { selectedTypeId = cat.typeId }
+                                    )
+                                }
+                                item(key = "hot-ad-${cat.typeId}") {
+                                    BannerAdView(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
+                                }
+                            }
+                            item(key = "section-${cat.typeId}") {
+                                CategorySection(
+                                    title = cat.typeName,
+                                    typeId = cat.typeId,
+                                    onItemTap = onOpenVideo,
+                                    onMoreTap = { selectedTypeId = cat.typeId }
+                                )
+                            }
+                            item(key = "ad-${cat.typeId}") {
+                                BannerAdView(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(60.dp).clip(RoundedCornerShape(8.dp)))
+                            }
+                        }
+
+                        if (topCategories.isEmpty()) {
                             item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    items(hot, key = { "hot-${it.vodId}" }) { item ->
-                                        PosterCard(item = item, onClick = { onOpenVideo(item.vodId) })
-                                    }
-                                }
-                            }
-                        }
-                        item { SectionTitle("最新更新", onMore = onOpenCategories) }
-                        items(latest.chunked(3)) { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                row.forEach { item ->
-                                    Box(Modifier.weight(1f)) { GridVideoCard(item = item, onClick = { onOpenVideo(item.vodId) }) }
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                CategorySection(
+                                    title = "热门推荐",
+                                    typeId = -1,
+                                    onItemTap = onOpenVideo,
+                                    onMoreTap = onOpenRanking
+                                )
                             }
                         }
                     }
@@ -358,60 +363,149 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SectionTitle(title: String, onMore: (() -> Unit)? = null) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        if (onMore != null) {
-            Text("更多", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { onMore() })
-        }
-    }
-}
+private fun CategorySection(
+    title: String,
+    typeId: Int,
+    onItemTap: (Int) -> Unit,
+    onMoreTap: () -> Unit,
+) {
+    val api = remember { ApiClient.api }
+    val gson = remember { Gson() }
+    var videos by remember(typeId) { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var loading by remember(typeId) { mutableStateOf(true) }
+    var error by remember(typeId) { mutableStateOf<String?>(null) }
 
-@Composable
-private fun PosterCard(item: VideoItem, onClick: () -> Unit) {
-    Column(modifier = Modifier.width(112.dp).clickable(onClick = onClick)) {
-        Box {
-            AsyncImage(
-                model = ApiClient.resolveUrl(item.vodPic),
-                contentDescription = item.vodName,
-                modifier = Modifier.height(150.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)),
-                contentScale = ContentScale.Crop
-            )
-            if (item.vodRemarks.isNotBlank()) {
+    fun parseList(obj: com.google.gson.JsonObject): List<VideoItem> {
+        val arr = when {
+            obj.has("data") && obj.get("data").isJsonArray -> obj.getAsJsonArray("data")
+            obj.has("list") && obj.get("list").isJsonArray -> obj.getAsJsonArray("list")
+            obj.has("data") && obj.get("data").isJsonObject && obj.getAsJsonObject("data").has("list") -> obj.getAsJsonObject("data").getAsJsonArray("list")
+            else -> com.google.gson.JsonArray()
+        }
+        return arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
+    }
+
+    LaunchedEffect(typeId) {
+        loading = true; error = null
+        runCatching {
+            if (typeId == -1) parseList(api.getHot(limit = 12)) else parseList(api.getClassify(typeId = typeId, page = 1, limit = 6))
+        }.onSuccess { videos = it; loading = false }
+            .onFailure { error = it.message; loading = false }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // 标题栏（对齐 ClassifyModule）
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    item.vodRemarks,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp)
+                    text = title,
+                    style = TextStyle(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color(0xFF00B0F0), Color(0xFF4F8CFF), Color(0xFF7A5CFF))
+                        ),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .width(18.dp)
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF00B0F0).copy(alpha = 0.6f), Color(0xFF00B0F0).copy(alpha = 0f))
+                            )
+                        )
                 )
             }
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF00B0F0))
+                    .clickable { onMoreTap() },
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon("chevron_right_rounded", contentDescription = "更多", tint = Color.White, size = 14.sp)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(item.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+
+        when {
+            loading -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp, color = Color(0xFF00B0F0)) }
+            error != null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { Text("加载失败", color = MaterialTheme.colorScheme.error) }
+            videos.isEmpty() -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { Text("暂无数据") }
+            else -> {
+                val rows = videos.take(6).chunked(3)
+                Column(modifier = Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rows.forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { item ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    CategoryVideoCard(item = item, onClick = { onItemTap(item.vodId) })
+                                }
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun GridVideoCard(item: VideoItem, onClick: () -> Unit) {
+private fun CategoryVideoCard(item: VideoItem, onClick: () -> Unit) {
     Column(modifier = Modifier.clickable(onClick = onClick)) {
-        Box {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(8.dp))
+        ) {
             AsyncImage(
                 model = ApiClient.resolveUrl(item.vodPic),
                 contentDescription = item.vodName,
-                modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
             if (item.vodRemarks.isNotBlank()) {
-                Text(
-                    item.vodRemarks,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Gray.copy(alpha = 0.8f))))
+                ) {
+                    Text(
+                        text = item.vodRemarks,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 2.dp)
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(item.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(
+            text = item.vodName,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        if (item.vodArea.isNotBlank() || item.vodYear.isNotBlank()) {
+            Text(
+                text = listOf(item.vodArea, item.vodYear).filter { it.isNotBlank() }.joinToString("·"),
+                maxLines = 1,
+                overflow = TextOverflow.ellipsis,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
