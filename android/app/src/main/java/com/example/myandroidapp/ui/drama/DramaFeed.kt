@@ -233,6 +233,26 @@ fun DramaFeedCard(
                 }
             }
 
+            // 底部控制（播放/暂停 + 时间）
+            Column(modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 150.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (isPlaying) "暂停" else "播放",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .clickable { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                    if (durationMs > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        val total = (durationMs / 1000).coerceAtLeast(0)
+                        val cur = (positionMs / 1000).coerceAtLeast(0)
+                        Text(String.format("%02d:%02d/%02d:%02d", cur / 60, cur % 60, total / 60, total % 60), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+                    }
+                }
+            }
             if (durationMs > 0) {
                 LinearProgressIndicator(
                     progress = { (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) },
