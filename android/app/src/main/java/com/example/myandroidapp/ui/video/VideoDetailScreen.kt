@@ -751,6 +751,10 @@ fun VideoDetailScreen(
                                         Spacer(Modifier.height(8.dp))
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(34.dp).background(Color(0xFFE8EEF7), RoundedCornerShape(17.dp)), contentAlignment = Alignment.Center) {
+                                            Text((SessionManager.user?.displayName?.firstOrNull()?.toString() ?: "我"), fontSize = 12.sp, color = Color(0xFF5B6B82), fontWeight = FontWeight.Bold)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
                                         OutlinedTextField(
                                             value = commentInput,
                                             onValueChange = { commentInput = it },
@@ -902,6 +906,38 @@ fun VideoDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("解析并下载所选集") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (episodes.isEmpty()) return@OutlinedButton
+                        android.widget.Toast.makeText(context, "开始批量解析下载（共${episodes.size}集）", android.widget.Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            var ok = 0
+                            episodes.forEachIndexed { idx, ep ->
+                                val epName = ep.name.ifBlank { "第${idx + 1}集" }
+                                val resolved = repo.resolvePlayUrl(
+                                    rawUrl = ep.url.trim(),
+                                    from = source?.code.orEmpty(),
+                                    mid = 1,
+                                    needsParse = source?.needsParse == true,
+                                    parseApi = source?.parseUrl.orEmpty(),
+                                )
+                                if (resolved.isNotBlank()) {
+                                    com.example.myandroidapp.data.download.DownloadManager.enqueue(
+                                        context,
+                                        "${detail?.vodName.orEmpty()}-$epName",
+                                        resolved
+                                    )
+                                    ok++
+                                }
+                            }
+                            android.widget.Toast.makeText(context, "批量下载已加入：$ok/${episodes.size}", android.widget.Toast.LENGTH_SHORT).show()
+                            showDownloadSheet = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("批量解析下载全部剧集") }
                 Spacer(Modifier.height(10.dp))
                 Text("选择集数（切换后返回下载）", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
