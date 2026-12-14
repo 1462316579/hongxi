@@ -992,8 +992,15 @@ fun VideoDetailScreen(
                                 }
                             )
                         }
-                        if (commentHasMore && !commentsLoading) {
-                            item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadComments(reset = false) }) { Text("加载更多评论") } } }
+                        if (commentHasMore) {
+                            item {
+                                LaunchedEffect(comments.size, commentHasMore, commentsLoading) {
+                                    if (commentHasMore && !commentsLoading) loadComments(reset = false)
+                                }
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    if (commentsLoading) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                }
+                            }
                         }
                         if (!commentsLoading && comments.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无评论", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
@@ -1032,8 +1039,15 @@ fun VideoDetailScreen(
                                 scope.launch { runCatching { api.likeReview(mapOf("comment_id" to id, "dianzan" to true)) }; loadReviews() }
                             })
                         }
-                        if (reviewHasMore && !reviewsLoading) {
-                            item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadReviews(reset = false) }) { Text("加载更多影评") } } }
+                        if (reviewHasMore) {
+                            item {
+                                LaunchedEffect(reviews.size, reviewHasMore, reviewsLoading) {
+                                    if (reviewHasMore && !reviewsLoading) loadReviews(reset = false)
+                                }
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    if (reviewsLoading) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                }
+                            }
                         }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
