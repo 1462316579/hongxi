@@ -50,7 +50,7 @@ import com.yufeng.listener.AdError
 import com.yufeng.listener.YFInterstitialAdListener
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun VideoDetailScreen(
     vodId: Int,
@@ -608,30 +608,32 @@ fun VideoDetailScreen(
                     }
                 }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        listOf("详情" to 0, "评论${if (comments.isNotEmpty()) " ${comments.size}" else ""}" to 1, "影评${if (reviews.isNotEmpty()) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
-                            val selected = tab == i
-                            Column(
-                                modifier = Modifier.padding(end = 20.dp).clickable { tab = i },
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = if (selected) 20.sp else 16.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Box(
-                                    Modifier.height(3.dp).width(32.dp).background(
-                                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                        RoundedCornerShape(2.dp)
+                stickyHeader {
+                    Surface(color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            listOf("详情" to 0, "评论${if (comments.isNotEmpty()) " ${comments.size}" else ""}" to 1, "影评${if (reviews.isNotEmpty()) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
+                                val selected = tab == i
+                                Column(
+                                    modifier = Modifier.padding(end = 20.dp).clickable { tab = i },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = if (selected) 20.sp else 16.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                )
+                                    Spacer(Modifier.height(6.dp))
+                                    Box(
+                                        Modifier.height(3.dp).width(32.dp).background(
+                                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                            RoundedCornerShape(2.dp)
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
