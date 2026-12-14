@@ -218,25 +218,23 @@ fun CategoriesScreen(
                 }
             }
 
-            // 筛选（非短剧）
-            if (!isDramaSelected) {
-                if (extendOptions["class"].orEmpty().isNotEmpty()) {
-                    FilterRowCats(options = listOf("全部") + extendOptions["class"].orEmpty(), selected = selectedClass) { selectedClass = it; reload(true) }
-                }
-                if (extendOptions["area"].orEmpty().isNotEmpty()) {
-                    FilterRowCats(options = listOf("全部") + extendOptions["area"].orEmpty(), selected = selectedArea) { selectedArea = it; reload(true) }
-                }
-                if (extendOptions["year"].orEmpty().isNotEmpty()) {
-                    FilterRowCats(options = listOf("全部") + extendOptions["year"].orEmpty(), selected = selectedYear) { selectedYear = it; reload(true) }
-                }
-                if (extendOptions["lang"].orEmpty().isNotEmpty()) {
-                    FilterRowCats(options = listOf("全部") + extendOptions["lang"].orEmpty(), selected = selectedLang) { selectedLang = it; reload(true) }
-                }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp)) {
-                    listOf("最新" to "new", "最热" to "hits", "评分" to "score").forEach { (label, key) ->
-                        val sel = selectedSort == key
-                        FilterChipCat(label = label, selected = sel) { selectedSort = key; reload(true) }
-                    }
+            // 筛选
+            if (extendOptions["class"].orEmpty().isNotEmpty()) {
+                FilterRowCats(options = listOf("全部") + extendOptions["class"].orEmpty(), selected = selectedClass) { selectedClass = it; reload(true) }
+            }
+            if (extendOptions["area"].orEmpty().isNotEmpty()) {
+                FilterRowCats(options = listOf("全部") + extendOptions["area"].orEmpty(), selected = selectedArea) { selectedArea = it; reload(true) }
+            }
+            if (extendOptions["year"].orEmpty().isNotEmpty()) {
+                FilterRowCats(options = listOf("全部") + extendOptions["year"].orEmpty(), selected = selectedYear) { selectedYear = it; reload(true) }
+            }
+            if (extendOptions["lang"].orEmpty().isNotEmpty()) {
+                FilterRowCats(options = listOf("全部") + extendOptions["lang"].orEmpty(), selected = selectedLang) { selectedLang = it; reload(true) }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("最新" to "new", "最热" to "hits", "评分" to "score").forEach { (label, key) ->
+                    val sel = selectedSort == key
+                    FilterChipCat(label = label, selected = sel) { selectedSort = key; reload(true) }
                 }
             }
 

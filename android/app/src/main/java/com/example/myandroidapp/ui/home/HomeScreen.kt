@@ -280,42 +280,29 @@ fun HomeScreen(
                 }
             }
 
-            // 分类Tab（推荐 + 分类）- 对齐 maccms10-app 样式
-            val selectedTabIndex = tabs.indexOfFirst { it.typeId == selectedTypeId }.coerceAtLeast(0)
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                edgePadding = 16.dp,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                divider = {},
-                indicator = { tabPositions ->
-                    if (selectedTabIndex < tabPositions.size) {
+            // 分类Tab（推荐 + 分类）- 左对齐
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    val selected = tab.typeId == selectedTypeId
+                    Column(
+                        modifier = Modifier.padding(end = 20.dp).clickable { selectedTypeId = tab.typeId },
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            tab.typeName,
+                            fontSize = if (selected) 18.sp else 16.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        )
+                        Spacer(Modifier.height(6.dp))
                         Box(
-                            Modifier
-                                .tabIndicatorOffset(tabPositions[selectedTabIndex])
-                                .padding(horizontal = 14.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF00B0F0))
+                            Modifier.height(3.dp).width(22.dp).clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) Color(0xFF00B0F0) else Color.Transparent)
                         )
                     }
-                }
-            ) {
-                tabs.forEach { tab ->
-                    val selected = tab.typeId == selectedTypeId
-                    Tab(
-                        selected = selected,
-                        onClick = { selectedTypeId = tab.typeId },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        text = {
-                            Text(
-                                tab.typeName,
-                                fontSize = 15.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        }
-                    )
                 }
             }
 
