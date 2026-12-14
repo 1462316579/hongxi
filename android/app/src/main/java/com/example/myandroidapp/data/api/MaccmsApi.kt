@@ -121,6 +121,12 @@ interface MaccmsApi {
     @POST("v1/task/claim")
     suspend fun claimTask(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
 
+    @POST("v1/task/claim_milestone")
+    suspend fun claimMilestone(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @POST("v1/advert/reward_callback")
+    suspend fun reportAdWatchReward(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
     @GET("v1/user/member")
     suspend fun getMemberInfo(): JsonObject
 

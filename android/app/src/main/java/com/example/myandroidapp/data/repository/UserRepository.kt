@@ -119,6 +119,19 @@ class UserRepository {
 
     suspend fun claimTask(taskId: Int): JsonObject = api.claimTask(mapOf("task_id" to taskId))
 
+    suspend fun claimMilestone(milestoneId: Int): JsonObject {
+        val res = api.claimMilestone(mapOf("milestone_id" to milestoneId))
+        if (!isOk(res)) error(msg(res, "领取失败"))
+        return if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+    }
+
+    suspend fun reportAdWatchReward(transId: String): JsonObject {
+        val uid = com.example.myandroidapp.data.session.SessionManager.user?.id ?: 0
+        val res = api.reportAdWatchReward(mapOf("trans_id" to transId, "user_id" to uid))
+        if (!isOk(res)) error(msg(res, "领取失败"))
+        return if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+    }
+
     suspend fun fetchMemberInfo(): JsonObject = api.getMemberInfo()
 
     suspend fun redeemCard(code: String): JsonObject {

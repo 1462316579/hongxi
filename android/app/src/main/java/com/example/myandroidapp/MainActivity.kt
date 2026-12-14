@@ -427,7 +427,20 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("scanTv") { ScanTvLoginScreen(onBack = { navController.popBackStack() }) }
                         composable("profileEdit") { ProfileEditScreen(onBack = { navController.popBackStack() }) }
-                        composable("likes") { LikesScreen(onBack = { navController.popBackStack() }) }
+                        composable("likes") {
+                            LikesScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenItem = { mid, id, _, name ->
+                                    val title = name.ifBlank { when (mid) { 2 -> "小说"; 12 -> "漫画"; else -> "详情" } }
+                                    when (mid) {
+                                        1 -> navController.navigate("video/detail/$id")
+                                        2 -> navController.navigate("novel/read/$id?title=${Uri.encode(title)}&chapter=0")
+                                        12 -> navController.navigate("comic/read/$id?title=${Uri.encode(title)}&chapter=0")
+                                        else -> navController.navigate("drama/detail/$id")
+                                    }
+                                }
+                            )
+                        }
                         composable("notices") { NoticesScreen(onBack = { navController.popBackStack() }) }
                         composable("changePassword") { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
                         composable("resetPassword") { ResetPasswordScreen(onBack = { navController.popBackStack() }) }
@@ -452,13 +465,29 @@ class MainActivity : ComponentActivity() {
                         composable("favorites") {
                             FavoritesScreen(
                                 onBack = { navController.popBackStack() },
-                                onOpenDrama = { id -> navController.navigate("drama/detail/$id") }
+                                onOpenItem = { mid, id, _, name ->
+                                    val title = name.ifBlank { when (mid) { 2 -> "小说"; 12 -> "漫画"; else -> "详情" } }
+                                    when (mid) {
+                                        1 -> navController.navigate("video/detail/$id")
+                                        2 -> navController.navigate("novel/read/$id?title=${Uri.encode(title)}&chapter=0")
+                                        12 -> navController.navigate("comic/read/$id?title=${Uri.encode(title)}&chapter=0")
+                                        else -> navController.navigate("drama/detail/$id")
+                                    }
+                                }
                             )
                         }
                         composable("messages") { MessagesScreen(onBack = { navController.popBackStack() }) }
                         composable("tasks") { TaskCenterScreen(onBack = { navController.popBackStack() }) }
                         composable("member") { MemberScreen(onBack = { navController.popBackStack() }) }
-                        composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+                        composable("settings") {
+                            SettingsScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenAccountSecurity = { navController.navigate("profileEdit") },
+                                onOpenChangePassword = { navController.navigate("changePassword") },
+                                onOpenDeviceManagement = { navController.navigate("devices") },
+                                onOpenVersionManage = { navController.navigate("versionManage") }
+                            )
+                        }
                     }
                 }
                 }
