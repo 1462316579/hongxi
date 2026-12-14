@@ -125,8 +125,7 @@ class MainActivity : ComponentActivity() {
                             val selectedColor = if (dramaMode) Color(0xFF2F7DF6) else MaterialTheme.colorScheme.primary
                             val unselectedColor = if (dramaMode) Color(0xFF9A9A9A) else MaterialTheme.colorScheme.onSurfaceVariant
                             NavigationBar(containerColor = barContainer) {
-                                @Composable
-                                fun navColors() = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                val navColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                                     selectedIconColor = selectedColor,
                                     selectedTextColor = selectedColor,
                                     unselectedIconColor = unselectedColor,
@@ -138,35 +137,35 @@ class MainActivity : ComponentActivity() {
                                     onClick = { navController.navigate("home") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                                     icon = { AppIcon("tv_rounded", contentDescription = "剧集") },
                                     label = { Text("剧集") },
-                                    colors = navColors()
+                                    colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "drama",
                                     onClick = { navController.navigate("drama") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                                     icon = { AppIcon("theaters_rounded", contentDescription = "短剧") },
                                     label = { Text("短剧") },
-                                    colors = navColors()
+                                    colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "novel",
                                     onClick = { navController.navigate("novel") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                                     icon = { AppIcon("menu_book_rounded", contentDescription = "小说") },
                                     label = { Text("小说") },
-                                    colors = navColors()
+                                    colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "comic",
                                     onClick = { navController.navigate("comic") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                                     icon = { AppIcon("photo_library_outlined", contentDescription = "漫画") },
                                     label = { Text("漫画") },
-                                    colors = navColors()
+                                    colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "profile",
                                     onClick = { navController.navigate("profile") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
                                     icon = { AppIcon("person_outline_rounded", contentDescription = "我的") },
                                     label = { Text("我的") },
-                                    colors = navColors()
+                                    colors = navColors
                                 )
                             }
                         }
