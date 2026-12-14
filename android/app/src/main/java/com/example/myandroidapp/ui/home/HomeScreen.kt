@@ -118,10 +118,13 @@ fun HomeScreen(
             runCatching {
                 val res = api.getClassify(typeId = typeId, page = page, limit = 30, sort = sort)
                 val list = parseList(res)
-                categoryItems = if (append) (categoryItems + list).distinctBy { it.vodId } else list
+                val merged = if (append) (categoryItems + list).distinctBy { it.vodId } else list
+                categoryItems = merged
                 categoryPage = page
                 val pagecount = res.get("pagecount")?.takeIf { !it.isJsonNull }?.asInt ?: if (list.size < 30) page else page + 1
-                categoryHasMore = page < pagecount && list.isNotEmpty()
+                val hasMore = page < pagecount && list.isNotEmpty()
+                categoryHasMore = hasMore
+                HomeSectionCache.categories["${typeId}|$sort"] = CategoryCacheEntry(merged, page, hasMore)
             }.onFailure { if (!append) error = it.message }
             loading = false
             loadingMore = false
@@ -199,11 +202,22 @@ fun HomeScreen(
 
     LaunchedEffect(selectedTypeId) {
         if (selectedTypeId != 0) {
-            categoryItems = emptyList()
-            categoryPage = 1
-            categoryHasMore = true
-            categorySort = "new"
-            loadCategory(selectedTypeId, page = 1, append = false, sort = "new")
+            val key = "${selectedTypeId}|new"
+            val cached = HomeSectionCache.categories[key]
+            if (cached != null && cached.items.isNotEmpty()) {
+                categorySort = "new"
+                categoryItems = cached.items
+                categoryPage = cached.page
+                categoryHasMore = cached.hasMore
+                loading = false
+                error = null
+            } else {
+                categoryItems = emptyList()
+                categoryPage = 1
+                categoryHasMore = true
+                categorySort = "new"
+                loadCategory(selectedTypeId, page = 1, append = false, sort = "new")
+            }
         }
     }
 
@@ -465,7 +479,23 @@ fun HomeScreen(
                                         .padding(end = 14.dp, bottom = 4.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(if (sel) Color(0xFFEAF2FF) else Color.Transparent)
-                                        .clickable { if (categorySort != key) { categorySort = key; loadCategory(selectedTypeId, page = 1, append = false, sort = key) } }
+                                        .clickable {
+                                            if (categorySort != key) {
+                                                categorySort = key
+                                                val cacheKey = "${selectedTypeId}|$key"
+                                                val cached = HomeSectionCache.categories[cacheKey]
+                                                if (cached != null && cached.items.isNotEmpty()) {
+                                                    categoryItems = cached.items
+                                                    categoryPage = cached.page
+                                                    categoryHasMore = cached.hasMore
+                                                } else {
+                                                    categoryItems = emptyList()
+                                                    categoryPage = 1
+                                                    categoryHasMore = true
+                                                    loadCategory(selectedTypeId, page = 1, append = false, sort = key)
+                                                }
+                                            }
+                                        }
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Text(label, fontSize = 14.sp, color = if (sel) Color(0xFF2F7BFF) else Color(0xFF333333))
@@ -529,6 +559,12 @@ fun HomeScreen(
     }
 }
 
+private data class CategoryCacheEntry(val items: List<VideoItem>, val page: Int, val hasMore: Boolean)
+private object HomeSectionCache {
+    val sections = mutableMapOf<Int, List<VideoItem>>()
+    val categories = mutableMapOf<String, CategoryCacheEntry>() // key: typeId|sort
+}
+
 @Composable
 private fun CategorySection(
     title: String,
@@ -538,8 +574,9 @@ private fun CategorySection(
 ) {
     val api = remember { ApiClient.api }
     val gson = remember { Gson() }
-    var videos by remember(typeId) { mutableStateOf<List<VideoItem>>(emptyList()) }
-    var loading by remember(typeId) { mutableStateOf(true) }
+    val cached = HomeSectionCache.sections[typeId]
+    var videos by remember(typeId) { mutableStateOf<List<VideoItem>>(cached ?: emptyList()) }
+    var loading by remember(typeId) { mutableStateOf(cached.isNullOrEmpty()) }
     var error by remember(typeId) { mutableStateOf<String?>(null) }
 
     fun parseList(obj: com.google.gson.JsonObject): List<VideoItem> {
@@ -553,11 +590,19 @@ private fun CategorySection(
     }
 
     LaunchedEffect(typeId) {
+        if (!HomeSectionCache.sections[typeId].isNullOrEmpty()) {
+            videos = HomeSectionCache.sections[typeId].orEmpty()
+            loading = false
+            return@LaunchedEffect
+        }
         loading = true; error = null
         runCatching {
             if (typeId == -1) parseList(api.getHot(limit = 12)) else parseList(api.getClassify(typeId = typeId, page = 1, limit = 6))
-        }.onSuccess { videos = it; loading = false }
-            .onFailure { error = it.message; loading = false }
+        }.onSuccess {
+            videos = it
+            HomeSectionCache.sections[typeId] = it
+            loading = false
+        }.onFailure { error = it.message; loading = false }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
