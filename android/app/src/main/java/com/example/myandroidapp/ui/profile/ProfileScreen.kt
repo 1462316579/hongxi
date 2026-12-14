@@ -64,7 +64,7 @@ fun ProfileScreen(
     val loggedIn = SessionManager.isLoggedIn
     val history = remember { mutableStateListOf<LocalHistoryItem>() }
     val continueItems = remember { mutableStateListOf<VideoItem>() }
-    val customMenus = remember { mutableStateListOf<Pair<String, String>>() } // name to url
+    val customMenus = remember { mutableStateListOf<Triple<String, String, String>>() } // name, url, icon
     var showSponsorInfo by remember { mutableStateOf(false) }
     var sponsorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -82,7 +82,8 @@ fun ProfileScreen(
                     val o = item.asJsonObject
                     val name = o.get("name")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
                     val url = o.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-                    if (name.isNotBlank() && url.isNotBlank()) customMenus.add(name to url)
+                    val icon = o.get("icon")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+                    if (name.isNotBlank() && url.isNotBlank()) customMenus.add(Triple(name, url, icon))
                 }
             }
         }
@@ -231,20 +232,29 @@ fun ProfileScreen(
 
         // 自定义菜单（后端配置）
         if (customMenus.isNotEmpty()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
-                customMenus.forEach { (name, url) ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(84.dp).clickable {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                context.startActivity(intent)
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                customMenus.chunked(4).forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { (name, url, icon) ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f).clickable {
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        context.startActivity(intent)
+                                    }
+                                }.padding(vertical = 8.dp)
+                            ) {
+                                if (icon.startsWith("http")) {
+                                    AsyncImage(model = icon, contentDescription = name, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                                } else {
+                                    AppIcon("info_outline_rounded", contentDescription = name, size = 28.sp, tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                        }.padding(vertical = 8.dp)
-                    ) {
-                        AppIcon("info_outline_rounded", contentDescription = name, size = 28.sp, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(8.dp))
-                        Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
