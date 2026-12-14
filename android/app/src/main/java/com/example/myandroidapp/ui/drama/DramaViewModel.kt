@@ -75,6 +75,12 @@ class DramaViewModel(
         loadList(refresh = true)
     }
 
+    fun selectSort(sort: String) {
+        if (sort == _uiState.value.selectedSort) return
+        _uiState.update { it.copy(selectedSort = sort, page = 1, items = emptyList(), error = null) }
+        loadList(refresh = true)
+    }
+
     private fun loadExtendOptions(typeId: Int) {
         if (typeId <= 0) {
             _uiState.update { it.copy(extendClasses = emptyList()) }

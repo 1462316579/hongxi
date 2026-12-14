@@ -42,6 +42,9 @@ interface MaccmsApi {
         @Query("limit") limit: Int = 20,
         @Query("class") className: String = "",
         @Query("sort") sort: String = "",
+        @Query("area") area: String = "",
+        @Query("year") year: String = "",
+        @Query("lang") lang: String = "",
     ): DramaListResponse
 
     @GET("v1/parse")

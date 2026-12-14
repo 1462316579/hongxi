@@ -290,7 +290,7 @@ class MainActivity : ComponentActivity() {
                         composable("search") {
                             SearchScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") })
                         }
-                        composable("categories") { CategoriesScreen(onBack = { navController.popBackStack() }, onOpenCategory = { id, name -> navController.navigate("categoryVideos/$id?name=${Uri.encode(name)}") }) }
+                        composable("categories") { CategoriesScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") }, onOpenDrama = { id -> navController.navigate("drama/detail/$id") }) }
                         composable("categoryVideos/{typeId}?name={name}", arguments = listOf(navArgument("typeId") { type = NavType.IntType }, navArgument("name") { type = NavType.StringType; defaultValue = "" })) { backStackEntry ->
                             val typeId = backStackEntry.arguments?.getInt("typeId") ?: 0
                             val name = backStackEntry.arguments?.getString("name").orEmpty()

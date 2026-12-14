@@ -129,6 +129,7 @@ fun DramaScreen(
                 },
                 onSelectCategory = { viewModel.selectCategory(it) },
                 onSelectClass = { viewModel.selectClass(it) },
+                onSelectSort = { viewModel.selectSort(it) },
                 onOpenDetail = onOpenDetail,
                 onLoadMore = { viewModel.loadNextPage() },
                 onRefresh = { viewModel.refresh() },
@@ -240,6 +241,7 @@ private fun CategoryModeContent(
     onClearSearch: () -> Unit,
     onSelectCategory: (Int) -> Unit,
     onSelectClass: (String) -> Unit,
+    onSelectSort: (String) -> Unit,
     onOpenDetail: (Int) -> Unit,
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,
@@ -267,20 +269,37 @@ private fun CategoryModeContent(
             dark = true,
         )
 
-        // 扩展筛选（class）- 仅选中具体分类时显示
-        if (state.selectedCategoryId > 0 && state.extendClasses.isNotEmpty()) {
-            val classOptions = listOf("全部") + state.extendClasses.filter { it != "全部" }
+        // 扩展筛选（class + sort）- 仅选中具体分类时显示
+        if (state.selectedCategoryId > 0) {
+            if (state.extendClasses.isNotEmpty()) {
+                val classOptions = listOf("全部") + state.extendClasses.filter { it != "全部" }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(classOptions, key = { "class_$it" }) { option ->
+                        val selected = state.selectedClass == option
+                        FilterPill(
+                            text = option,
+                            selected = selected && option != "全部",
+                            onClick = { onSelectClass(option) },
+                            dark = true,
+                        )
+                    }
+                }
+            }
+            val sortOptions = listOf("最新" to "new", "最热" to "hits", "高分" to "score")
             LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 6.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(classOptions, key = { "class_$it" }) { option ->
-                    val selected = state.selectedClass == option
+                items(sortOptions, key = { "sort_${it.second}" }) { (label, key) ->
                     FilterPill(
-                        text = option,
-                        selected = selected && option != "全部",
-                        onClick = { onSelectClass(option) },
+                        text = label,
+                        selected = state.selectedSort == key,
+                        onClick = { onSelectSort(key) },
                         dark = true,
                     )
                 }
