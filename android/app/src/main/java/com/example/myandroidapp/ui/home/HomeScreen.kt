@@ -153,7 +153,7 @@ fun HomeScreen(
                         .clickable { onOpenProfile() },
                     contentAlignment = Alignment.Center
                 ) {
-                    val avatar = user?.userPortrait?.trim().orEmpty()
+                    val avatar = user?.avatar?.trim().orEmpty()
                     if (avatar.isNotBlank()) {
                         AsyncImage(model = ApiClient.resolveUrl(avatar), contentDescription = "头像", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
@@ -174,7 +174,7 @@ fun HomeScreen(
                         Text(
                             "今天你想看些什么？",
                             maxLines = 1,
-                            overflow = TextOverflow.ellipsis,
+                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                             fontSize = 13.sp
                         )
@@ -505,7 +505,7 @@ private fun CategoryVideoCard(item: VideoItem, onClick: () -> Unit) {
             Text(
                 text = listOf(item.vodArea, item.vodYear).filter { it.isNotBlank() }.joinToString("·"),
                 maxLines = 1,
-                overflow = TextOverflow.ellipsis,
+                overflow = TextOverflow.Ellipsis,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -2,6 +2,7 @@ package com.example.myandroidapp.ui.reading
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -75,7 +76,7 @@ fun ModuleContentList(
         }
     }
 
-    fun fetchPage(target: Int): Pair<List<BookItem>, Int> {
+    suspend fun fetchPage(target: Int): Pair<List<BookItem>, Int> {
         val useClassFilter = category > 0 && classSelected != null
         if (useClassFilter) {
             val cls = classSelected!!
@@ -309,7 +310,7 @@ fun BookModuleCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick)
+            .clickable { onClick() }
     ) {
         Box(
             Modifier
