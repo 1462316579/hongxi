@@ -219,216 +219,145 @@ class PageCurlView @JvmOverloads constructor(
     }
 
     private fun buildCurrentPagePath(): Path {
-        val path = Path()
-        path.moveTo(0f, 0f)
-        path.lineTo(0f, heightPx.toFloat())
-        path.lineTo(if (dragFromRight) widthPx.toFloat() else 0f, heightPx.toFloat())
+        // 当前页剩余区域（未被翻起的部分）
+        val p = Path()
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val foldX = foldX()
         if (dragFromRight) {
-            path.lineTo(bezierStart1.x, bezierStart1.y)
-            path.quadTo(bezierControl1.x, bezierControl1.y, bezierEnd1.x, bezierEnd1.y)
-            path.lineTo(touch.x, touch.y)
-            path.lineTo(bezierEnd2.x, bezierEnd2.y)
-            path.quadTo(bezierControl2.x, bezierControl2.y, bezierStart2.x, bezierStart2.y)
-            path.lineTo(widthPx.toFloat(), 0f)
+            p.moveTo(0f, 0f)
+            p.lineTo(foldX, 0f)
+            p.lineTo(foldX, h)
+            p.lineTo(0f, h)
         } else {
-            path.lineTo(bezierStart1.x, bezierStart1.y)
-            path.quadTo(bezierControl1.x, bezierControl1.y, bezierEnd1.x, bezierEnd1.y)
-            path.lineTo(touch.x, touch.y)
-            path.lineTo(bezierEnd2.x, bezierEnd2.y)
-            path.quadTo(bezierControl2.x, bezierControl2.y, bezierStart2.x, bezierStart2.y)
-            path.lineTo(0f, 0f)
+            p.moveTo(foldX, 0f)
+            p.lineTo(w, 0f)
+            p.lineTo(w, h)
+            p.lineTo(foldX, h)
         }
-        path.close()
-        return path
+        p.close()
+        return p
+    }
+
+    private fun foldX(): Float {
+        val w = widthPx.toFloat().coerceAtLeast(1f)
+        return touch.x.coerceIn(0f, w)
+    }
+
+    private fun foldWidth(): Float {
+        val w = widthPx.toFloat()
+        val fx = foldX()
+        return if (dragFromRight) (w - fx).coerceAtLeast(0f) else fx.coerceAtLeast(0f)
     }
 
     private fun calcPoints() {
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
-        // clamp touch
-        val minX = if (dragFromRight) -w * 0.5f else 0f
-        val maxX = if (dragFromRight) w else w * 1.5f
-        touch.x = touch.x.coerceIn(minX, maxX)
-        touch.y = touch.y.coerceIn(h * 0.15f, h)
-
+        touch.x = touch.x.coerceIn(-w * 0.1f, w * 1.1f)
+        touch.y = touch.y.coerceIn(0f, h)
         corner.set(if (dragFromRight) w else 0f, h)
-        middle.x = (touch.x + corner.x) / 2f
-        middle.y = (touch.y + corner.y) / 2f
-
-        bezierControl1.set(middle.x, corner.y)
-        val dx = (corner.x - middle.x).let { if (abs(it) < 0.01f) if (dragFromRight) -0.01f else 0.01f else it }
-        bezierStart1.x = bezierControl1.x - (corner.y - middle.y) * (corner.y - middle.y) / dx
-        bezierStart1.y = corner.y
-
-        bezierControl2.set(corner.x, middle.y)
-        val dy = (corner.y - middle.y).let { if (abs(it) < 0.01f) 0.01f else it }
-        bezierStart2.x = corner.x
-        bezierStart2.y = middle.y - (corner.x - middle.x) * (corner.x - middle.x) / dy
-
-        // keep start points inside bounds and recompute controls proportionally
-        if (dragFromRight) {
-            if (bezierStart1.x < 0f) {
-                bezierStart1.x = w - (w - bezierStart1.x).let { w } // clamp
-                bezierStart1.x = 0f
-            }
-        } else {
-            if (bezierStart1.x > w) bezierStart1.x = w
-        }
-        if (bezierStart2.y < 0f) {
-            bezierStart2.y = 0f
-        }
-
-        val f1 = abs(corner.x - middle.x) * abs(corner.x - middle.x) / ((abs(corner.x - middle.x) * abs(corner.x - middle.x)) + (bezierStart1.x - middle.x).let { it * it }.coerceAtLeast(0.01f))
-        bezierEnd1.set(
-            middle.x + (bezierStart1.x - middle.x) * 0.6f,
-            middle.y + (corner.y - middle.y) * 0.3f
-        )
-        bezierEnd2.set(
-            middle.x + (corner.x - middle.x) * 0.3f,
-            middle.y + (bezierStart2.y - middle.y) * 0.6f
-        )
-        bezierVertex1.set(
-            (bezierStart1.x + 2 * bezierControl1.x + bezierEnd1.x) / 4f,
-            (2 * bezierControl1.y + bezierStart1.y + bezierEnd1.y) / 4f
-        )
-        bezierVertex2.set(
-            (2 * bezierControl2.x + bezierStart2.x + bezierEnd2.x) / 4f,
-            (bezierStart2.y + 2 * bezierControl2.y + bezierEnd2.y) / 4f
-        )
     }
 
     private fun foldPath(): Path {
         val p = Path()
-        p.moveTo(bezierStart1.x, bezierStart1.y)
-        p.quadTo(bezierControl1.x, bezierControl1.y, bezierEnd1.x, bezierEnd1.y)
-        p.lineTo(touch.x, touch.y)
-        p.lineTo(bezierEnd2.x, bezierEnd2.y)
-        p.quadTo(bezierControl2.x, bezierControl2.y, bezierStart2.x, bezierStart2.y)
-        // close along bottom-right/left edge
-        p.lineTo(corner.x, corner.y)
-        p.close()
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val fx = foldX()
+        val fw = foldWidth()
+        if (fw <= 0f) return p
+        if (dragFromRight) p.addRect(fx, 0f, (fx + fw).coerceAtMost(w), h, Path.Direction.CW)
+        else p.addRect((fx - fw).coerceAtLeast(0f), 0f, fx, h, Path.Direction.CW)
         return p
     }
 
     private fun drawShadowOnNext(canvas: Canvas) {
-        val p = foldPath()
-        canvas.save()
-        canvas.clipPath(p)
-        val dx = corner.x - touch.x
-        val dy = corner.y - touch.y
-        val dist = max(1f, hypot(dx, dy))
-        val shadowW = min(80f, dist / 2.2f)
-        val left = min(bezierStart1.x, min(bezierStart2.x, touch.x)) - shadowW
-        val right = max(bezierStart1.x, max(bezierStart2.x, touch.x)) + shadowW
-        val top = min(bezierStart1.y, min(bezierStart2.y, touch.y)) - shadowW
-        val bottom = max(bezierStart1.y, max(bezierStart2.y, touch.y)) + shadowW
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val fx = foldX()
+        val fw = foldWidth()
+        if (fw <= 1f) return
+        val shadowW = min(48f, fw * 0.35f)
         val shader = if (dragFromRight) {
-            LinearGradient(right, bottom, left, top,
-                intArrayOf(Color.argb(80, 0, 0, 0), Color.TRANSPARENT),
+            LinearGradient(fx, 0f, fx + shadowW, 0f,
+                intArrayOf(Color.argb(90, 0, 0, 0), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP)
         } else {
-            LinearGradient(left, bottom, right, top,
-                intArrayOf(Color.argb(80, 0, 0, 0), Color.TRANSPARENT),
+            LinearGradient(fx, 0f, fx - shadowW, 0f,
+                intArrayOf(Color.argb(90, 0, 0, 0), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP)
         }
-        foldShadowPaint.shader = shader
-        canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), foldShadowPaint)
-        foldShadowPaint.shader = null
-        canvas.restore()
+        shadowPaint.shader = shader
+        if (dragFromRight) canvas.drawRect(fx, 0f, (fx + shadowW).coerceAtMost(w), h, shadowPaint)
+        else canvas.drawRect((fx - shadowW).coerceAtLeast(0f), 0f, fx, h, shadowPaint)
+        shadowPaint.shader = null
     }
 
     private fun drawEdgeShadow(canvas: Canvas) {
-        val p = foldPath()
-        canvas.save()
-        canvas.clipPath(p)
-        val dx = (corner.x - touch.x)
-        val dy = (corner.y - touch.y)
-        val dist = max(1f, hypot(dx, dy))
-        val shadowWidth = min(50f, dist / 3f)
-        // shadow along fold line (bezierStart1 -> bezierStart2)
-        val angle = Math.atan2((bezierStart2.y - bezierStart1.y).toDouble(), (bezierStart2.x - bezierStart1.x).toDouble())
-        val nx = (-Math.sin(angle)).toFloat()
-        val ny = (Math.cos(angle)).toFloat()
-        val midFx = (bezierStart1.x + bezierStart2.x) / 2f
-        val midFy = (bezierStart1.y + bezierStart2.y) / 2f
-        val toTouchX = touch.x - midFx
-        val toTouchY = touch.y - midFy
-        val sign = if (nx * toTouchX + ny * toTouchY > 0) -1f else 1f
-        val colors = intArrayOf(Color.TRANSPARENT, Color.argb(70, 0, 0, 0), Color.argb(20, 0, 0, 0))
-        val shader = LinearGradient(
-            midFx, midFy,
-            midFx + nx * shadowWidth * sign, midFy + ny * shadowWidth * sign,
-            colors, floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP
-        )
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val fx = foldX()
+        val fw = foldWidth()
+        if (fw <= 1f) return
+        val edgeW = min(24f, fw * 0.2f)
+        val shader = if (dragFromRight) {
+            LinearGradient(fx - edgeW, 0f, fx, 0f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(40, 0, 0, 0)),
+                null, Shader.TileMode.CLAMP)
+        } else {
+            LinearGradient(fx, 0f, fx + edgeW, 0f,
+                intArrayOf(Color.argb(40, 0, 0, 0), Color.TRANSPARENT),
+                null, Shader.TileMode.CLAMP)
+        }
         shadowPaint.shader = shader
-        canvas.drawPath(p, shadowPaint)
+        if (dragFromRight) canvas.drawRect((fx - edgeW).coerceAtLeast(0f), 0f, fx, h, shadowPaint)
+        else canvas.drawRect(fx, 0f, (fx + edgeW).coerceAtMost(w), h, shadowPaint)
         shadowPaint.shader = null
-        canvas.restore()
     }
 
     private fun drawBackPage(canvas: Canvas, cur: Bitmap) {
-        val p = foldPath()
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val fx = foldX()
+        val fw = foldWidth()
+        if (fw <= 1f) return
+
+        val left: Float
+        val right: Float
+        if (dragFromRight) {
+            left = fx
+            right = (fx + fw).coerceAtMost(w)
+        } else {
+            left = (fx - fw).coerceAtLeast(0f)
+            right = fx
+        }
+
         canvas.save()
-        canvas.clipPath(p)
+        canvas.clipRect(left, 0f, right, h)
+        canvas.drawColor(bgColor)
 
-        // Fill back paper color
-        canvas.drawColor(Color.parseColor("#F3EEE3"))
-
-        // Draw mirrored current page content onto the back side
+        // mirrored current page content
         val matrix = Matrix()
-        val ptsSrc = floatArrayOf(corner.x, corner.y, touch.x, touch.y, bezierStart2.x, bezierStart2.y)
-        val ptsDst = floatArrayOf(corner.x, corner.y, touch.x, touch.y,
-            bezierStart2.x + (corner.x - bezierStart2.x) * 0.95f,
-            bezierStart2.y + (corner.y - bezierStart2.y) * 0.05f
-        )
-        // Mirror around fold axis (bezierStart1-bezierStart2)
-        val ax = bezierStart2.x - bezierStart1.x
-        val ay = bezierStart2.y - bezierStart1.y
-        val len2 = (ax * ax + ay * ay).coerceAtLeast(0.01f)
-        // Reflection matrix across line through bezierStart1 with direction (ax,ay)
-        val a = ax * ax - ay * ay
-        val b = 2f * ax * ay
-        val m = Matrix()
-        val values = floatArrayOf(
-            a / len2, b / len2, 0f,
-            b / len2, -a / len2, 0f,
-            0f, 0f, 1f
-        )
-        m.setValues(values)
-        // translate so reflection is around bezierStart1
-        val pre = Matrix()
-        pre.setTranslate(-bezierStart1.x, -bezierStart1.y)
-        val post = Matrix()
-        post.setTranslate(bezierStart1.x, bezierStart1.y)
-        matrix.setConcat(post, m)
-        matrix.preConcat(pre)
+        matrix.postScale(-1f, 1f, fx, h / 2f)
+        if (dragFromRight) {
+            matrix.postTranslate((right - left), 0f)
+        } else {
+            matrix.postTranslate(-(right - left), 0f)
+        }
+        backPaint.isFilterBitmap = true
+        canvas.drawBitmap(cur, matrix, backPaint)
 
-        canvas.save()
-        canvas.concat(matrix)
-        backContentPaint.alpha = 90
-        canvas.drawBitmap(cur, 0f, 0f, backContentPaint)
-        backContentPaint.alpha = 255
-        canvas.restore()
-
-        // back-side shading
-        backPaint.shader = LinearGradient(
-            touch.x, touch.y, corner.x, corner.y,
-            intArrayOf(Color.argb(55, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(p, backPaint)
-        backPaint.shader = null
-
-        // light edge highlight
-        backPaint.shader = LinearGradient(
-            (bezierStart1.x + bezierStart2.x) / 2f, (bezierStart1.y + bezierStart2.y) / 2f,
-            touch.x, touch.y,
-            intArrayOf(Color.argb(40, 255, 255, 255), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(p, backPaint)
-        backPaint.shader = null
-
+        val shader = if (dragFromRight) {
+            LinearGradient(left, 0f, right, 0f,
+                intArrayOf(Color.argb(30, 0, 0, 0), Color.argb(8, 0, 0, 0)),
+                null, Shader.TileMode.CLAMP)
+        } else {
+            LinearGradient(right, 0f, left, 0f,
+                intArrayOf(Color.argb(30, 0, 0, 0), Color.argb(8, 0, 0, 0)),
+                null, Shader.TileMode.CLAMP)
+        }
+        shadowPaint.shader = shader
+        canvas.drawRect(left, 0f, right, h, shadowPaint)
+        shadowPaint.shader = null
         canvas.restore()
     }
 
