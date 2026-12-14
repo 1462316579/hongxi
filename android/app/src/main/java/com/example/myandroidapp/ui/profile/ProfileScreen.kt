@@ -174,8 +174,12 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(Modifier.height(4.dp))
+                val sub = if (loggedIn) {
+                    val group = user?.groupName?.ifBlank { "普通用户" } ?: "普通用户"
+                    "$group · ID ${user?.id ?: 0}"
+                } else "登录后可同步历史、收藏、消息等"
                 Text(
-                    text = if (loggedIn) "普通用户 · ID ${user?.id ?: 0}" else "登录后可同步历史、收藏、消息等",
+                    text = sub,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -196,7 +200,13 @@ fun ProfileScreen(
                     Text("积分 ${user?.points ?: 0}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(2.dp))
                     Row(modifier = Modifier.clickable(onClick = onMember), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (loggedIn) "会员中心 / 查看权益" else "未登录", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val vipText = if (!loggedIn) "未登录"
+                        else if (user?.isVip == true) {
+                            val t = (user.vipEndTime * 1000L)
+                            val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(t))
+                            "VIP 至 $d"
+                        } else "未开通 VIP"
+                        Text(vipText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         AppIcon("chevron_right_rounded", contentDescription = null, size = 14.sp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

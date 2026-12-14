@@ -46,6 +46,9 @@ class UserRepository {
             email = d.str("user_email"),
             level = d.int("group_id"),
             points = d.int("user_points"),
+            groupName = d.str("group_name").ifBlank { d.str("user_group_name") },
+            qq = d.str("user_qq"),
+            vipEndTime = d.get("user_end_time")?.takeIf { !it.isJsonNull }?.asLong ?: d.int("user_end_time").toLong(),
         )
         if (token.isBlank()) error("登录成功但未返回token")
         return token to user
@@ -71,6 +74,9 @@ class UserRepository {
             email = d.str("user_email"),
             level = d.int("group_id"),
             points = d.int("user_points"),
+            groupName = d.str("group_name").ifBlank { d.str("user_group_name") },
+            qq = d.str("user_qq"),
+            vipEndTime = d.get("user_end_time")?.takeIf { !it.isJsonNull }?.asLong ?: d.int("user_end_time").toLong(),
         )
     }
 
