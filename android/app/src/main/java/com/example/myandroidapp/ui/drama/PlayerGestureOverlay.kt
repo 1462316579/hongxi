@@ -5,6 +5,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +67,7 @@ fun PlayerGestureOverlay(
     var lockedByGesture by remember { mutableStateOf(false) }
     var lastTapTime by remember { mutableStateOf(0L) }
     var lastTapPos by remember { mutableStateOf(Offset.Zero) }
+    var pendingSingleTap by remember { mutableStateOf<Job?>(null) }
 
     fun setSpeed(speed: Float) {
         runCatching { exoPlayer.setPlaybackSpeed(speed) }
@@ -171,12 +175,18 @@ fun PlayerGestureOverlay(
                         val dt = now - lastTapTime
                         val dist = (lastTapPos - startOffset).getDistance()
                         if (dt in 0..280 && dist < 120f) {
+                            pendingSingleTap?.cancel()
+                            pendingSingleTap = null
                             lastTapTime = 0L
                             onDoubleTap()
                         } else {
                             lastTapTime = now
                             lastTapPos = startOffset
-                            onTap()
+                            pendingSingleTap?.cancel()
+                            pendingSingleTap = launch {
+                                delay(280)
+                                onTap()
+                            }
                         }
                     }
                 }
