@@ -59,6 +59,8 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Theaters
@@ -103,6 +105,8 @@ private fun iconFor(name: String): ImageVector = when (name) {
     "bookmark_rounded" -> Icons.Rounded.Bookmark
     "play_arrow_rounded", "play" -> Icons.Rounded.PlayArrow
     "pause_rounded", "pause" -> Icons.Rounded.Pause
+    "skip_next_rounded", "skip_next" -> Icons.Rounded.SkipNext
+    "skip_previous_rounded", "skip_previous" -> Icons.Rounded.SkipPrevious
     "play_circle_outline", "play_circle" -> Icons.Rounded.PlayCircleOutline
     "fullscreen_rounded", "fullscreen" -> Icons.Rounded.Fullscreen
     "fullscreen_exit_rounded", "fullscreen_exit" -> Icons.Rounded.FullscreenExit

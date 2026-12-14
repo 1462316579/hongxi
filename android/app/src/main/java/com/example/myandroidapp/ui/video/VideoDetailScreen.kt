@@ -497,6 +497,11 @@ fun VideoDetailScreen(
                                     IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(34.dp)) {
                                         AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 24.sp)
                                     }
+                                    if (episodeIndex < episodes.size - 1) {
+                                        IconButton(onClick = { episodeIndex++ }, modifier = Modifier.size(30.dp)) {
+                                            AppIcon("skip_next_rounded", contentDescription = "下一集", tint = Color.White, size = 22.sp)
+                                        }
+                                    }
                                     Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
                                     Spacer(Modifier.width(8.dp))
                                     Slider(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -26,30 +27,39 @@ fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var page by remember { mutableIntStateOf(1) }
+    var hasMore by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun doSearch() {
+    fun doSearch(reset: Boolean = true) {
         val k = query.trim()
         if (k.isBlank()) return
+        val targetPage = if (reset) 1 else page + 1
         scope.launch {
-            loading = true; error = null
+            if (reset) { loading = true; error = null } else loadingMore = true
             runCatching {
-                val res = api.search(keyword = k, page = 1, limit = 30)
+                val res = api.search(keyword = k, page = targetPage, limit = 30)
                 val arr = when {
                     res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
                     res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
                     else -> com.google.gson.JsonArray()
                 }
-                items = arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
-            }.onFailure { error = it.message }
+                val list = arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
+                items = if (reset) list else (items + list).distinctBy { it.vodId }
+                page = targetPage
+                val pagecount = res.get("pagecount")?.takeIf { !it.isJsonNull }?.asInt ?: if (list.size < 30) targetPage else targetPage + 1
+                hasMore = targetPage < pagecount && list.isNotEmpty()
+            }.onFailure { if (reset) error = it.message }
             loading = false
+            loadingMore = false
         }
     }
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,topBar = { TopAppBar(title = { Text("搜索") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }) }) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(16.dp)) {
-            OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("关键词") }, trailingIcon = { Button(onClick = { doSearch() }) { Text("搜索") } })
+            OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("关键词") }, trailingIcon = { Button(onClick = { doSearch(reset = true) }) { Text("搜索") } })
             Spacer(Modifier.height(12.dp))
             when {
                 loading -> Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -61,6 +71,16 @@ fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
                                 AsyncImage(model = ApiClient.resolveUrl(item.vodPic), contentDescription = item.vodName, modifier = Modifier.size(72.dp, 96.dp), contentScale = ContentScale.Crop)
                                 Spacer(Modifier.width(10.dp))
                                 Column { Text(item.vodName); Spacer(Modifier.height(4.dp)); Text(item.vodRemarks, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                    }
+                    if (items.isNotEmpty()) {
+                        item("search-load-more") {
+                            LaunchedEffect(items.size, hasMore, loadingMore) {
+                                if (hasMore && !loadingMore && !loading) doSearch(reset = false)
+                            }
+                            if (loadingMore) Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                             }
                         }
                     }
