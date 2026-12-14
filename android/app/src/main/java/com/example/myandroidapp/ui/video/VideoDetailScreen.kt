@@ -684,7 +684,7 @@ fun VideoDetailScreen(
                                         if (avgScore.isNotBlank()) {
                                             if (statusText.isNotBlank()) Spacer(Modifier.width(8.dp))
                                             Box(Modifier.background(Color(0xFFFFF7E6), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                                                Text("豆瓣 $avgScore", fontSize = 11.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Medium)
+                                                Text(avgScore, fontSize = 11.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Medium)
                                             }
                                         }
                                     }
