@@ -58,6 +58,27 @@ fun ProfileScreen(
     val loggedIn = SessionManager.isLoggedIn
     val history = remember { mutableStateListOf<LocalHistoryItem>() }
     val continueItems = remember { mutableStateListOf<VideoItem>() }
+    val customMenus = remember { mutableStateListOf<Pair<String, String>>() } // name to url
+
+    LaunchedEffect(Unit) {
+        runCatching { ApiClient.api.getCustomMenus() }.onSuccess { el ->
+            val arr = when {
+                el.isJsonArray -> el.asJsonArray
+                el.isJsonObject && el.asJsonObject.has("data") && el.asJsonObject.get("data").isJsonArray -> el.asJsonObject.getAsJsonArray("data")
+                el.isJsonObject && el.asJsonObject.has("list") && el.asJsonObject.get("list").isJsonArray -> el.asJsonObject.getAsJsonArray("list")
+                else -> com.google.gson.JsonArray()
+            }
+            customMenus.clear()
+            arr.forEach { item ->
+                runCatching {
+                    val o = item.asJsonObject
+                    val name = o.get("name")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+                    val url = o.get("url")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+                    if (name.isNotBlank() && url.isNotBlank()) customMenus.add(name to url)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(loggedIn, user?.id) {
         history.clear(); history.addAll(HistoryStore.getAll(context))
@@ -65,6 +86,40 @@ fun ProfileScreen(
         if (loggedIn) {
             runCatching { ApiClient.api.getContinueList(limit = 12) }
                 .onSuccess { res -> continueItems.addAll((res.data?.list ?: emptyList()).take(12)) }
+            // 云端历史合并（最佳努力）
+            runCatching {
+                val merged = HistoryStore.getAll(context).toMutableList()
+                for (mid in listOf(1, 2, 12, 13)) {
+                    val res = ApiClient.api.getHistory(page = 1, limit = 30, mid = mid)
+                    val arr = when {
+                        res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                        res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                        else -> com.google.gson.JsonArray()
+                    }
+                    arr.forEach { el ->
+                        runCatching {
+                            val o = el.asJsonObject
+                            val vodId = o.get("vod_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                            if (vodId <= 0) return@forEach
+                            val name = o.get("name")?.takeIf { !it.isJsonNull }?.asString ?: o.get("vod_name")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            val pic = o.get("pic")?.takeIf { !it.isJsonNull }?.asString ?: o.get("vod_pic")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            val ep = o.get("episode_index")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                            val ts = o.get("time")?.takeIf { !it.isJsonNull }?.asLong ?: 0L
+                            val item = LocalHistoryItem(vodId = vodId, name = name, pic = pic, mid = mid, episodeIndex = ep, time = if (ts > 0) ts * 1000 else System.currentTimeMillis())
+                            val idx = merged.indexOfFirst { it.vodId == vodId && it.mid == mid }
+                            if (idx >= 0) merged[idx] = item else merged.add(item)
+                        }
+                    }
+                }
+                merged.sortByDescending { it.time }
+                // 写回 store（简单覆盖）
+                context.getSharedPreferences("history_store", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("items", com.google.gson.Gson().toJson(merged.take(100))).apply()
+                merged.take(100)
+            }.onSuccess { merged ->
+                history.clear(); history.addAll(merged)
+            }
         }
     }
 
@@ -166,6 +221,27 @@ fun ProfileScreen(
             }
         }
 
+        // 自定义菜单（后端配置）
+        if (customMenus.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
+                customMenus.forEach { (name, url) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(84.dp).clickable {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                context.startActivity(intent)
+                            }
+                        }.padding(vertical = 8.dp)
+                    ) {
+                        AppIcon("info_outline_rounded", contentDescription = name, size = 28.sp, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(8.dp))
+                        Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
         // 赞助卡片（对齐 Flutter）
         Box(
             modifier = Modifier
@@ -195,7 +271,7 @@ fun ProfileScreen(
             }
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(118.dp)) {
-                items(history.take(20), key = { "${it.mid}-${it.videoId}-${it.episodeIndex}" }) { item ->
+                items(history.take(20), key = { "${it.mid}-${it.vodId}-${it.episodeIndex}" }) { item ->
                     ProfileHistoryCard(item = item, onClick = onHistory)
                 }
             }
@@ -242,7 +318,7 @@ private fun ProfileHistoryCard(item: LocalHistoryItem, onClick: () -> Unit) {
         Box(modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             val cover = ApiClient.resolveUrl(item.pic)
             if (cover.isNotBlank()) {
-                AsyncImage(model = cover, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(model = cover, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Box(
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp)
@@ -252,7 +328,7 @@ private fun ProfileHistoryCard(item: LocalHistoryItem, onClick: () -> Unit) {
             ) { Text(progress, fontSize = 9.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.height(2.dp))
-        Text(item.title.ifBlank { "未命名" }, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.name.ifBlank { "未命名" }, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("第${item.episodeIndex + 1}${if (item.mid == 2 || item.mid == 12) "章" else "集"}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
