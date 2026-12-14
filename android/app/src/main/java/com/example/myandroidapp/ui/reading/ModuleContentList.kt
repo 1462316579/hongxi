@@ -62,16 +62,35 @@ fun ModuleContentList(
 
     var categories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
     var category by remember { mutableIntStateOf(0) }
-    var keyword by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<BookItem>>(emptyList()) }
+    var page by remember { mutableIntStateOf(1) }
     var total by remember { mutableIntStateOf(0) }
+    var hasMore by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var extendsOptions by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var classSelected by remember { mutableStateOf<String?>(null) }
-    var sortSelected by remember { mutableStateOf<String?>(null) }
+    var areaSelected by remember { mutableStateOf<String?>(null) }
+    var yearSelected by remember { mutableStateOf<String?>(null) }
+    var langSelected by remember { mutableStateOf<String?>(null) }
+    var sortSelected by remember { mutableStateOf("new") }
+
+    val showExtendAreaLangYear = mid != 12 && mid != 2
+    val classOptions = extendsOptions["class"].orEmpty()
+    val areaOptions = if (showExtendAreaLangYear) extendsOptions["area"].orEmpty() else emptyList()
+    val yearOptions = if (showExtendAreaLangYear) extendsOptions["year"].orEmpty() else emptyList()
+    val langOptions = if (showExtendAreaLangYear) extendsOptions["lang"].orEmpty() else emptyList()
+
+    val sortOptions: List<Pair<String, String>> = if (mid == 12) {
+        listOf("最新" to "new", "最热" to "hot", "高分" to "score", "评论最多" to "comments")
+    } else {
+        listOf("最新" to "new", "最热" to "hot", "高分" to "score")
+    }
+    val chipList = listOf(0 to "推荐") + categories.map { it.typeId to it.typeName }
 
     fun loadExtends(id: Int) {
+        if (id <= 0) { extendsOptions = emptyMap(); return }
         scope.launch {
             runCatching { api.getVodExtends(typeId = id, mid = mid) }
                 .onSuccess { obj -> extendsOptions = parseExtends(obj) }
@@ -80,10 +99,16 @@ fun ModuleContentList(
     }
 
     suspend fun fetchPage(target: Int): Pair<List<BookItem>, Int> {
-        val useClassFilter = category > 0 && classSelected != null
-        if (useClassFilter) {
-            val cls = classSelected!!
-            val res: DramaListResponse = api.getVodExtendList(typeId = category, mid = mid, page = target, limit = 20, className = cls)
+        val cls = classSelected ?: ""
+        val area = areaSelected ?: ""
+        val year = yearSelected ?: ""
+        val lang = langSelected ?: ""
+        val useExtend = category > 0 && (cls.isNotBlank() || area.isNotBlank() || year.isNotBlank() || lang.isNotBlank() || sortSelected != "new")
+        if (useExtend) {
+            val res: DramaListResponse = api.getVodExtendList(
+                typeId = category, mid = mid, page = target, limit = 20,
+                className = cls, sort = sortSelected
+            )
             val list = res.list.map { v ->
                 BookItem(id = v.vodId, name = v.vodName, pic = v.vodPic, remarks = v.vodRemarks, score = v.vodScore)
             }
@@ -91,86 +116,74 @@ fun ModuleContentList(
             return list to t
         }
         return if (mid == 2) {
-            repo.fetchNovelList(typeId = category, keyword = keyword, page = target)
+            val (list, t) = repo.fetchNovelList(typeId = category, keyword = "", page = target)
+            list to t
         } else {
-            repo.fetchComicList(typeId = category, keyword = keyword, page = target)
+            val (list, t) = repo.fetchComicList(typeId = category, keyword = "", page = target)
+            list to t
         }
     }
 
     fun load(refresh: Boolean) {
-        if (refresh) {
-            items = emptyList()
-            total = 0
-            loading = true
-            error = null
-        }
+        if (loadingMore) return
+        val target = if (refresh) 1 else page + 1
+        if (!refresh && !hasMore) return
         scope.launch {
+            if (refresh) { loading = true; error = null } else { loadingMore = true }
             try {
-                val all = mutableListOf<BookItem>()
-                var p = 1
-                var t = 0
-                while (true) {
-                    val (list, tp) = fetchPage(p)
-                    t = tp
-                    if (list.isEmpty()) break
-                    all.addAll(list)
-                    if (all.size >= t) break
-                    p++
-                }
+                val (list, t) = fetchPage(target)
+                items = if (refresh) list else (items + list).distinctBy { it.id }
                 total = t
-                items = all
+                page = target
+                hasMore = items.size < t && list.isNotEmpty()
                 loading = false
+                loadingMore = false
                 error = null
             } catch (e: Exception) {
                 loading = false
+                loadingMore = false
                 error = e.message
             }
         }
     }
 
     fun selectCategory(id: Int) {
-        if (category == id && keyword.isEmpty()) return
+        if (category == id) return
         category = id
-        keyword = ""
         classSelected = null
-        sortSelected = null
+        areaSelected = null
+        yearSelected = null
+        langSelected = null
+        sortSelected = "new"
+        extendsOptions = emptyMap()
+        page = 1
+        hasMore = true
+        items = emptyList()
         load(true)
         if (id > 0) loadExtends(id)
     }
 
-    fun selectClass(cls: String) {
-        classSelected = cls
-        load(true)
-    }
-
-    fun selectSort(s: String) {
-        sortSelected = s
-        load(true)
-    }
-
     LaunchedEffect(Unit) {
         runCatching { api.getTypes(mid = mid) }
-            .onSuccess { res ->
-                categories = res.data.orEmpty().filter { c -> c.typeId > 0 }
-            }
-            .onFailure { }
+            .onSuccess { res -> categories = res.data.orEmpty().filter { c -> c.typeId > 0 } }
         load(true)
     }
 
-    val classOptions = extendsOptions["class"].orEmpty()
-    val sortOptions: List<Pair<String, String>> = if (mid == 12) {
-        listOf("最新" to "new", "最热" to "hot", "高分" to "score", "评论最多" to "comments")
-    } else {
-        listOf("最新" to "new", "最热" to "hot", "高分" to "score")
+    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val shouldLoadMore by remember { derivedStateOf {
+        val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        items.isNotEmpty() && last >= items.size - 6
+    } }
+    LaunchedEffect(shouldLoadMore, loading, loadingMore, hasMore) {
+        if (shouldLoadMore && !loading && !loadingMore && hasMore) load(false)
     }
-    val chipList = listOf(0 to "推荐") + categories.map { it.typeId to it.typeName }
 
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        // 搜索入口
+        // 搜索入口（对齐 module_content_list.dart）
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -178,17 +191,17 @@ fun ModuleContentList(
             Box(
                 Modifier
                     .height(40.dp)
-                    .width(240.dp)
+                    .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(Color(0xFFF2F3F5))
                     .clickable { onOpenSearch() }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
-                Row {
-                    AppIcon("search_rounded", null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon("search_rounded", null, tint = Color(0xFF8A8F98), size = 20.sp)
                     Spacer(Modifier.width(8.dp))
-                    Text("搜索${title}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("搜索${title}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF9AA0A6), fontSize = 14.sp)
                 }
             }
         }
@@ -198,7 +211,7 @@ fun ModuleContentList(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
             chipList.forEach { (id, name) ->
                 val selected = category == id
@@ -206,70 +219,47 @@ fun ModuleContentList(
                     name,
                     fontSize = 16.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = if (selected) Color(0xFF1F1F1F) else Color(0xFF8A8F98),
                     modifier = Modifier.padding(end = 18.dp).clickable { selectCategory(id) }
                 )
             }
         }
 
-        // 扩展筛选 tags
-        if (classOptions.isNotEmpty() || sortOptions.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            if (classOptions.isNotEmpty()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
-                ) {
-                    (listOf("全部") + classOptions).forEach { t ->
-                        val selected = (t == "全部" && classSelected == null) || classSelected == t
-                        Box(
-                            Modifier
-                                .padding(end = 14.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (selected) Color(0xFFEAF2FF) else Color.Transparent)
-                                .clickable { if (t == "全部") { classSelected = null; load(true) } else selectClass(t) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                t,
-                                fontSize = 14.sp,
-                                color = if (selected) Color(0xFF2F7BFF) else Color(0xFF333333),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
+        // 扩展筛选（对齐 module_content_list.dart）
+        if (classOptions.isNotEmpty() || areaOptions.isNotEmpty() || yearOptions.isNotEmpty() || langOptions.isNotEmpty() || true) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 4.dp)) {
+                if (classOptions.isNotEmpty()) {
+                    FilterRow(options = listOf("全部") + classOptions, selected = classSelected ?: "全部") { t ->
+                        classSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
                     }
                 }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-            ) {
-                sortOptions.forEach { (label, key) ->
-                    val selected = sortSelected == key
-                    Box(
-                        Modifier
-                            .padding(end = 14.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) Color(0xFFEAF2FF) else Color.Transparent)
-                            .clickable { selectSort(key) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 14.sp,
-                            color = if (selected) Color(0xFF2F7BFF) else Color(0xFF333333),
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                        )
+                if (areaOptions.isNotEmpty()) {
+                    FilterRow(options = listOf("全部") + areaOptions, selected = areaSelected ?: "全部") { t ->
+                        areaSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                    }
+                }
+                if (yearOptions.isNotEmpty()) {
+                    FilterRow(options = listOf("全部") + yearOptions, selected = yearSelected ?: "全部") { t ->
+                        yearSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                    }
+                }
+                if (langOptions.isNotEmpty()) {
+                    FilterRow(options = listOf("全部") + langOptions, selected = langSelected ?: "全部") { t ->
+                        langSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                    }
+                }
+                // 排序行
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp)
+                ) {
+                    sortOptions.forEach { (label, key) ->
+                        val selected = sortSelected == key
+                        FilterTag(text = label, selected = selected) { sortSelected = key; page = 1; hasMore = true; load(true) }
                     }
                 }
             }
         }
 
-        // 内容列表
         when {
             loading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -283,6 +273,7 @@ fun ModuleContentList(
             else -> {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
+                    state = listState,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -294,9 +285,47 @@ fun ModuleContentList(
                             onClick = { onItemTap(item.id, item.name, item.pic) }
                         )
                     }
+                    if (loadingMore) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FilterRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp)
+    ) {
+        options.forEach { t ->
+            FilterTag(text = t, selected = selected == t) { onSelect(t) }
+        }
+    }
+}
+
+@Composable
+private fun FilterTag(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(end = 14.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFFEAF2FF) else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            lineHeight = 16.sp,
+            color = if (selected) Color(0xFF2F7BFF) else Color(0xFF333333),
+            fontWeight = FontWeight.Normal
+        )
     }
 }
 
