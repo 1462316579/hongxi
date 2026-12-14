@@ -45,10 +45,11 @@ class DramaViewModel(
 
     fun loadCategories() {
         viewModelScope.launch {
-            runCatching { repository.fetchCategories(mid = 13) }
-                .onSuccess { cats ->
-                    _uiState.update { it.copy(categories = cats) }
-                }
+            val cats = runCatching { repository.fetchCategories(mid = 13) }.getOrDefault(emptyList())
+            val finalCats = if (cats.isNotEmpty()) cats else runCatching { repository.fetchCategories(mid = 0) }.getOrDefault(emptyList())
+            if (finalCats.isNotEmpty()) {
+                _uiState.update { it.copy(categories = finalCats) }
+            }
         }
     }
 

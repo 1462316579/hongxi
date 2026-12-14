@@ -20,7 +20,8 @@ class DramaRepository {
     suspend fun fetchCategories(mid: Int = 13): List<CategoryItem> {
         val res = api.getTypes(mid = mid)
         if (!isOk(res.code, res.msg)) error(res.msg.ifBlank { "加载分类失败(${res.code})" })
-        return res.data.orEmpty().filter { it.typeId > 0 }
+        val list = res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+        return list.filter { it.typeId > 0 }
     }
 
     suspend fun fetchDramaList(
