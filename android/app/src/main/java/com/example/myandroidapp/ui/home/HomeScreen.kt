@@ -293,11 +293,27 @@ fun HomeScreen(
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop
                                             )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .align(Alignment.BottomStart)
+                                                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f))))
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                            ) {
+                                                Text(
+                                                    b.vodName,
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                     if (banners.size > 1) {
                                         Row(
-                                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp),
                                             horizontalArrangement = Arrangement.Center
                                         ) {
                                             repeat(banners.size) { i ->
@@ -501,15 +517,16 @@ private fun CategoryVideoCard(item: VideoItem, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Gray.copy(alpha = 0.8f))))
+                        .padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = item.vodRemarks,
                         color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 2.dp)
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 10.sp,
+                        maxLines = 1
                     )
                 }
             }
