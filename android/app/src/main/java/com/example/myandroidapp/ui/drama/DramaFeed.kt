@@ -270,11 +270,36 @@ fun DramaFeedCard(
             }
         }
 
+        // 右侧操作列（对齐短剧Feed常见布局）
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp, bottom = 120.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
+                AppIcon("favorite_border", contentDescription = "收藏", tint = Color.White, size = 30.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("收藏", color = Color.White, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
+                AppIcon("chat_bubble_outline_rounded", contentDescription = "评论", tint = Color.White, size = 28.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("评论", color = Color.White, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { }) {
+                AppIcon("share_rounded", contentDescription = "分享", tint = Color.White, size = 28.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("分享", color = Color.White, fontSize = 11.sp)
+            }
+        }
+
         // 底部信息
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp)
+                .padding(start = 16.dp, end = 76.dp, bottom = 28.dp)
         ) {
             Text(
                 text = item.vodName.ifBlank { "未命名短剧" },
@@ -293,7 +318,17 @@ fun DramaFeedCard(
             if (meta.isNotBlank()) {
                 Text(meta, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
+            if (detail?.vodBlurb?.isNotBlank() == true) {
+                Text(
+                    detail?.vodBlurb ?: "",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(10.dp))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
