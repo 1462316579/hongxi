@@ -394,7 +394,7 @@ fun VideoDetailScreen(
                                         var expandedEpisodes by remember { mutableStateOf(false) }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                                                AppIcon("list_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                                AppIcon("menu_book_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
                                             }
                                             Spacer(Modifier.width(8.dp))
                                             Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)

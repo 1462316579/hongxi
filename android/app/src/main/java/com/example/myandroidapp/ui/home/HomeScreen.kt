@@ -126,7 +126,7 @@ fun HomeScreen(
                     shadowElevation = 0.dp
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon("info_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary, size = 16.sp)
+                        AppIcon("info_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.primary, size = 16.sp)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             noticeText,
@@ -157,7 +157,7 @@ fun HomeScreen(
                     if (avatar.isNotBlank()) {
                         AsyncImage(model = ApiClient.resolveUrl(avatar), contentDescription = "头像", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
-                        AppIcon("person_rounded", contentDescription = "我的", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp)
+                        AppIcon("person_outline_rounded", contentDescription = "我的", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.sp)
                     }
                 }
 
@@ -361,7 +361,7 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
             containerColor = MaterialTheme.colorScheme.primary
         ) {
-            AppIcon("group_add_rounded", contentDescription = "一起看", tint = MaterialTheme.colorScheme.onPrimary)
+            AppIcon("person_add_alt_1_rounded", contentDescription = "一起看", tint = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

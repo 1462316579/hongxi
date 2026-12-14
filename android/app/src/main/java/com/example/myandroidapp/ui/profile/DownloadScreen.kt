@@ -37,7 +37,7 @@ fun DownloadScreen(onBack: () -> Unit, onPlayLocal: (String, String) -> Unit = {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(task.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                IconButton(onClick = { DownloadManager.remove(task.id) }) { AppIcon("delete_outline_rounded", contentDescription = "删除") }
+                                IconButton(onClick = { DownloadManager.remove(task.id) }) { AppIcon("delete_outline", contentDescription = "删除") }
                             }
                             Text(task.status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
