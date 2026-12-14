@@ -197,8 +197,10 @@ fun VideoDetailScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = { Text(detail?.vodName ?: "视频详情", maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
                 actions = {
@@ -252,37 +254,65 @@ fun VideoDetailScreen(
                     }
                 }
                 item {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 1.dp,
+                        shadowElevation = 1.dp
+                    ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(8.dp))
+                            Text("详情 >", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.clickable { tab = 0 })
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(detail!!.vodName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            if (detail!!.vodRemarks.isNotBlank()) {
+                                Box(Modifier.background(Color(0xFFEAF7F1), RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                    Text(detail!!.vodRemarks, fontSize = 11.sp, color = Color(0xFF2FA36B), fontWeight = FontWeight.Medium)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            val meta = listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            if (meta.isNotBlank()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             if (avgScore.isNotBlank()) {
+                                Spacer(Modifier.weight(1f))
                                 Text(avgScore, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 Spacer(Modifier.width(4.dp))
                                 Text("分", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(listOfNotNull(detail!!.vodYear.takeIf { it.isNotBlank() }, detail!!.vodArea.takeIf { it.isNotBlank() }, detail!!.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        if (detail!!.vodActor.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text("演员：${detail!!.vodActor}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
-                            ActionIcon(if (isFav) "favorite_rounded" else "star_outline_rounded", if (isFav) "已收藏" else "收藏") {
-                                scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }
-                            }
-                            ActionIcon("chat_bubble_outline_rounded", "评论") { tab = 1 }
-                            ActionIcon("group_rounded", "一起看") { onWatchTogether(vodId, detail!!.vodName) }
-                            ActionIcon("share_rounded", "分享") {
+                        Spacer(Modifier.height(18.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            ActionIcon("tune_rounded", "换源", onClick = { tab = 0 }, modifier = Modifier.weight(1f))
+                            ActionIcon(
+                                if (isFav) "favorite_rounded" else "favorite_border",
+                                if (isFav) "已收藏" else "收藏",
+                                onClick = {
+                                    scope.launch { val ok = interactionRepo.toggleFavorite(vodId, detail!!.vodName, detail!!.vodPic, 1, isFav); if (ok) isFav = !isFav }
+                                },
+                                iconTint = if (isFav) Color(0xFFF59E0B) else Color(0xFF374151),
+                                bgColor = if (isFav) Color(0xFFFFF8E8) else Color(0xFFF3F5F8),
+                                modifier = Modifier.weight(1f)
+                            )
+                            ActionIcon("download_rounded", "下载", onClick = { android.widget.Toast.makeText(context, "请在播放源中选择下载", android.widget.Toast.LENGTH_SHORT).show() }, modifier = Modifier.weight(1f))
+                            ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
+                            ActionIcon("share_rounded", "分享", onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
                                 context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                            }
+                            }, modifier = Modifier.weight(1f))
                         }
+                    }
                     }
                 }
 
                 item {
-                    TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                        listOf("详情", "评论(${comments.size})", "剧评(${reviews.size})").forEachIndexed { i, t ->
+                    TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+                        listOf("详情", "评论(${comments.size})", "影评(${reviews.size})").forEachIndexed { i, t ->
                             Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, maxLines = 1) })
                         }
                     }
@@ -388,7 +418,7 @@ fun VideoDetailScreen(
                             Column(Modifier.padding(16.dp)) {
                                 Text("评分：${reviewScore.toInt()} 分", fontWeight = FontWeight.Medium)
                                 Slider(value = reviewScore, onValueChange = { reviewScore = it }, valueRange = 1f..10f, steps = 8)
-                                OutlinedTextField(value = reviewInput, onValueChange = { reviewInput = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("写下你的剧评...") }, minLines = 2, maxLines = 4)
+                                OutlinedTextField(value = reviewInput, onValueChange = { reviewInput = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("写下你的影评...") }, minLines = 2, maxLines = 4)
                                 Spacer(Modifier.height(8.dp))
                                 Button(onClick = {
                                     val text = reviewInput.trim()
@@ -397,7 +427,7 @@ fun VideoDetailScreen(
                                         runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
                                             .onSuccess { reviewInput = ""; loadReviews() }
                                     }
-                                }) { Text("发布剧评") }
+                                }) { Text("发布影评") }
                             }
                         }
                         if (reviewsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -407,7 +437,7 @@ fun VideoDetailScreen(
                                 scope.launch { runCatching { api.likeReview(mapOf("comment_id" to id, "dianzan" to true)) }; loadReviews() }
                             })
                         }
-                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无剧评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
                 }
             }
@@ -416,11 +446,23 @@ fun VideoDetailScreen(
 }
 
 @Composable
-private fun ActionIcon(icon: String, label: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
-        AppIcon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, size = 22.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun ActionIcon(
+    icon: String,
+    label: String,
+    onClick: () -> Unit,
+    iconTint: androidx.compose.ui.graphics.Color = Color(0xFF374151),
+    bgColor: androidx.compose.ui.graphics.Color = Color(0xFFF3F5F8),
+    modifier: Modifier = Modifier,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier.size(44.dp).background(bgColor, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(icon, contentDescription = label, tint = iconTint, size = 21.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.Medium)
     }
 }
 
