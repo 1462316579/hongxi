@@ -258,9 +258,18 @@ fun CategoriesScreen(
                                 if (isDramaSelected) onOpenDrama(item.vodId) else onOpenVideo(item.vodId)
                             })
                         }
-                        if (loadingMore) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            LaunchedEffect(items.size, page, pages, loadingMore, loading) {
+                                val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                if (!loading && !loadingMore && page < pages && items.isNotEmpty() && last >= items.size - 6) {
+                                    val t = selected ?: return@LaunchedEffect
+                                    fetch(t.typeId, page + 1, t.typeMid == 13, false)
+                                }
+                            }
+                            if (loadingMore) {
                                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(modifier = Modifier.size(24.dp)) }
+                            } else {
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                     }

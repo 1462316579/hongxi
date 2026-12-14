@@ -287,11 +287,20 @@ fun ModuleContentList(
                             onClick = { onItemTap(item.id, item.name, item.pic) }
                         )
                     }
-                    if (loadingMore) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        LaunchedEffect(items.size, hasMore, loadingMore, loading) {
+                            if (hasMore && !loadingMore && !loading) {
+                                // footer visible => load next page
+                                val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                if (last >= items.size - 6) load(false)
+                            }
+                        }
+                        if (loadingMore) {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
                             }
+                        } else {
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }

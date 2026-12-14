@@ -250,6 +250,18 @@ private fun CategoryModeContent(
     onRefresh: () -> Unit,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
 ) {
+    val shouldLoadMore by remember {
+        androidx.compose.runtime.derivedStateOf {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            state.items.isNotEmpty() && last >= state.items.size - 6
+        }
+    }
+    LaunchedEffect(shouldLoadMore, state.loading, state.loadingMore, state.page, state.pageCount) {
+        if (shouldLoadMore && !state.loading && !state.loadingMore && state.page < state.pageCount) {
+            onLoadMore()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -351,11 +363,19 @@ private fun CategoryModeContent(
                                 DramaGridCard(item = item, onClick = { onOpenDetail(item.vodId) })
                             }
 
-                            if (state.loadingMore) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                LaunchedEffect(state.items.size, state.loadingMore, state.loading, state.page, state.pageCount) {
+                                    val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                    if (!state.loading && !state.loadingMore && state.items.isNotEmpty() && state.page < state.pageCount && last >= state.items.size - 6) {
+                                        onLoadMore()
+                                    }
+                                }
+                                if (state.loadingMore) {
                                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                     }
+                                } else {
+                                    Spacer(Modifier.height(8.dp))
                                 }
                             }
                         }
