@@ -766,16 +766,18 @@ fun VideoDetailScreen(
                         }
                         if (commentsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                         items(comments, key = { "c-${it.hashCode()}-${it.get("comment_id")?.toString() ?: ""}" }) { c ->
-                            CommentRow(c = c, onReply = {
-                                replyTo = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt
-                                replyName = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                            }, onLike = {
-                                val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
-                                scope.launch { runCatching { api.likeComment(mapOf("comment_id" to id)) }; loadComments() }
-                            }, onDelete = {
-                                val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
-                                scope.launch { runCatching { api.deleteComment(mapOf("comment_id" to id)) }; loadComments() }
-                            })
+                            CommentRow(
+                                c = c,
+                                onReply = { id, name -> replyTo = id; replyName = name },
+                                onLike = {
+                                    val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
+                                    scope.launch { runCatching { api.likeComment(mapOf("comment_id" to id)) }; loadComments() }
+                                },
+                                onDelete = {
+                                    val id = c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@CommentRow
+                                    scope.launch { runCatching { api.deleteComment(mapOf("comment_id" to id)) }; loadComments() }
+                                }
+                            )
                         }
                         if (commentHasMore && !commentsLoading) {
                             item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { TextButton(onClick = { loadComments(reset = false) }) { Text("加载更多评论") } } }
@@ -991,7 +993,7 @@ private fun ActionIcon(
 }
 
 @Composable
-private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, onDelete: () -> Unit) {
+private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: () -> Unit, onDelete: () -> Unit) {
     val name = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: c.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
     val content = c.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: c.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
     val time = c.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: c.get("time")?.takeIf { !it.isJsonNull }?.asString ?: ""
@@ -1027,7 +1029,7 @@ private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, o
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("赞 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
-                    Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onReply))
+                    Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { onReply(c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0, name) })
                     if (myId > 0 && uid == myId) {
                         Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
                     }
@@ -1044,11 +1046,13 @@ private fun CommentRow(c: JsonObject, onReply: () -> Unit, onLike: () -> Unit, o
                             val rName = r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
                             val rContent = r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
                             val rTo = r.get("reply_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("to_name")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                            val rId = r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: (c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0)
                             Text(
                                 text = if (rTo.isNotBlank()) "$rName 回复 $rTo：$rContent" else "$rName：$rContent",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 18.sp
+                                lineHeight = 18.sp,
+                                modifier = Modifier.clickable { onReply(rId, rName) }
                             )
                         }
                     }
