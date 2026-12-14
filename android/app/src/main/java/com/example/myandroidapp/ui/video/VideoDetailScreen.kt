@@ -606,13 +606,13 @@ fun VideoDetailScreen(
                 item {
                     // 视频信息卡（对齐 vedios_content.dart：海报+标题/详情+标签+操作按钮，同一卡片）
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         tonalElevation = 1.dp,
                         shadowElevation = 1.dp
                     ) {
-                        Column(Modifier.padding(14.dp)) {
+                        Column(Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.Top) {
                                 coil.compose.AsyncImage(
                                     model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(detail!!.vodPic),
@@ -695,7 +695,7 @@ fun VideoDetailScreen(
                 }
 
                         item {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 // 选集卡片
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
