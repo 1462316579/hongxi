@@ -392,6 +392,11 @@ class MainActivity : ComponentActivity() {
                                 onOpenComments = { id, mid -> navController.navigate("comments/$id?mid=$mid") },
                                 onWatchTogether = { id, name, playUrl, episodeIndex -> navController.navigate("watchTogether/create?vodId=$id&vodName=${Uri.encode(name)}&playUrl=${Uri.encode(playUrl)}&episodeIndex=$episodeIndex") },
                                 onBrowseWatchRooms = { id, name -> navController.navigate("watchTogether?vodId=$id&vodName=${Uri.encode(name)}") },
+                                onOpenWatchRoom = { roomId, roomName, password, id, name, playUrl, episodeIndex ->
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("room_password", password)
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("room_play_url", playUrl)
+                                    navController.navigate("watchTogether/room/$roomId?roomName=${Uri.encode(roomName)}&vodId=$id&vodName=${Uri.encode(name)}&episodeIndex=$episodeIndex")
+                                },
                                 onOpenVideo = { id -> navController.navigate("video/detail/$id") },
                                 onOpenDownloads = { navController.navigate("downloads") }
                             )

@@ -60,6 +60,7 @@ fun VideoDetailScreen(
     onOpenComments: (Int, Int) -> Unit = { _, _ -> },
     onWatchTogether: (Int, String, String, Int) -> Unit = { _, _, _, _ -> },
     onBrowseWatchRooms: (Int, String) -> Unit = { _, _ -> },
+    onOpenWatchRoom: (Int, String, String, Int, String, String, Int) -> Unit = { _, _, _, _, _, _, _ -> },
     onOpenVideo: (Int) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
 ) {
@@ -67,6 +68,7 @@ fun VideoDetailScreen(
     val repo = remember { DramaRepository() }
     val api = remember { ApiClient.api }
     val interactionRepo = remember { InteractionRepository() }
+    val watchRepo = remember { com.example.myandroidapp.data.repository.WatchTogetherRepository() }
     val scope = rememberCoroutineScope()
 
     var loading by remember { mutableStateOf(true) }
@@ -88,6 +90,10 @@ fun VideoDetailScreen(
     var isFullscreen by remember { mutableStateOf(false) }
     var isLocked by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var showCreateWatchDialog by remember { mutableStateOf(false) }
+    var watchRoomName by remember { mutableStateOf("") }
+    var watchRoomPassword by remember { mutableStateOf("") }
+    var creatingWatchRoom by remember { mutableStateOf(false) }
     var danmakuEnabled by remember { mutableStateOf(false) }
     var danmakuInput by remember { mutableStateOf("") }
     val danmakus = remember { mutableStateListOf<String>() }
@@ -689,7 +695,16 @@ fun VideoDetailScreen(
                                 ActionIcon(
                                     "group_rounded",
                                     "建房间",
-                                    onClick = { onWatchTogether(vodId, detail!!.vodName, resolvedPlayUrl, episodeIndex) },
+                                    onClick = {
+                                        val user = com.example.myandroidapp.data.session.SessionManager.user
+                                        if (user == null) {
+                                            android.widget.Toast.makeText(context, "请先登录后再使用一起看", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            watchRoomName = "${user.displayName}的一起看"
+                                            watchRoomPassword = ""
+                                            showCreateWatchDialog = true
+                                        }
+                                    },
                                     onLongClick = { onBrowseWatchRooms(vodId, detail!!.vodName) },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1046,6 +1061,84 @@ fun VideoDetailScreen(
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showCreateWatchDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!creatingWatchRoom) showCreateWatchDialog = false },
+            title = { Text("创建一起看房间") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = watchRoomName,
+                        onValueChange = { watchRoomName = it },
+                        singleLine = true,
+                        label = { Text("房间名称") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = watchRoomPassword,
+                        onValueChange = { watchRoomPassword = it },
+                        singleLine = true,
+                        label = { Text("房间密码（可选）") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !creatingWatchRoom, onClick = {
+                    val name = watchRoomName.trim()
+                    if (name.isEmpty()) {
+                        android.widget.Toast.makeText(context, "请输入房间名称", android.widget.Toast.LENGTH_SHORT).show()
+                        return@TextButton
+                    }
+                    val user = com.example.myandroidapp.data.session.SessionManager.user
+                    if (user == null) {
+                        android.widget.Toast.makeText(context, "请先登录后再使用一起看", android.widget.Toast.LENGTH_SHORT).show()
+                        return@TextButton
+                    }
+                    creatingWatchRoom = true
+                    scope.launch {
+                        runCatching {
+                            watchRepo.createRoom(
+                                roomName = name,
+                                vodId = vodId,
+                                vodName = detail?.vodName.orEmpty().ifBlank { "视频" },
+                                userName = user.displayName,
+                                playUrl = resolvedPlayUrl,
+                                episodeIndex = episodeIndex,
+                                password = watchRoomPassword,
+                            )
+                        }.onSuccess { res ->
+                            creatingWatchRoom = false
+                            val room = if (res.has("room") && res.get("room").isJsonObject) res.getAsJsonObject("room") else res
+                            val roomId = room.get("room_id")?.takeIf { !it.isJsonNull }?.asInt ?: res.get("room_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                            if (roomId <= 0) {
+                                android.widget.Toast.makeText(context, res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: "创建失败", android.widget.Toast.LENGTH_SHORT).show()
+                                return@onSuccess
+                            }
+                            showCreateWatchDialog = false
+                            onOpenWatchRoom(
+                                roomId,
+                                room.get("room_name")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { name } ?: name,
+                                watchRoomPassword,
+                                room.get("vod_id")?.takeIf { !it.isJsonNull }?.asInt ?: vodId,
+                                room.get("vod_name")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { detail?.vodName.orEmpty() } ?: detail?.vodName.orEmpty(),
+                                res.get("play_url")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { resolvedPlayUrl } ?: resolvedPlayUrl,
+                                room.get("episode_index")?.takeIf { !it.isJsonNull }?.asInt ?: episodeIndex
+                            )
+                        }.onFailure { e ->
+                            creatingWatchRoom = false
+                            android.widget.Toast.makeText(context, e.message ?: "开启一起看失败", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text(if (creatingWatchRoom) "创建中..." else "创建") }
+            },
+            dismissButton = {
+                TextButton(enabled = !creatingWatchRoom, onClick = { showCreateWatchDialog = false }) { Text("取消") }
+            }
+        )
     }
 
     if (showDownloadSheet) {
