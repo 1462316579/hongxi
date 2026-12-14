@@ -320,7 +320,11 @@ fun VideoDetailScreen(
                         modifier
                             .background(Color.Black)
                             .pointerInput(isLocked, playerDur) {
-                                detectTapGestures(onTap = { if (!isLocked) showPlayerControls = !showPlayerControls })
+                                detectTapGestures(onTap = {
+                                    if (isLocked) return@detectTapGestures
+                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                    showPlayerControls = true
+                                })
                             }
                             .pointerInput(isLocked, playerDur) {
                                 var totalDx = 0f
@@ -467,13 +471,13 @@ fun VideoDetailScreen(
                                 }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
                             }
 
-                            // 中间播放/暂停（加载中不重复显示）
-                            if (!buffering && playError == null) {
+                            // 中间播放/暂停（加载中不重复显示；播放中隐藏，点击屏幕可暂停）
+                            if (!buffering && playError == null && !playing) {
                                 IconButton(
-                                    onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
-                                    modifier = Modifier.align(Alignment.Center).size(56.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                                    onClick = { exoPlayer.play() },
+                                    modifier = Modifier.align(Alignment.Center).size(56.dp).background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
                                 ) {
-                                    AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = if (playing) "暂停" else "播放", tint = Color.White, size = 32.sp)
+                                    AppIcon("play_arrow_rounded", contentDescription = "播放", tint = Color.White, size = 34.sp)
                                 }
                             }
 
