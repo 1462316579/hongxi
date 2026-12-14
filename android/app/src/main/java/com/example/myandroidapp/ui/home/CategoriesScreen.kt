@@ -197,17 +197,24 @@ fun CategoriesScreen(
                 return@Column
             }
 
-            // 类型选择
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)) {
+            // 类型选择（对齐 maccms10-app：横向可选分类）
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 types.forEach { t ->
                     val sel = selected?.typeId == t.typeId && selected?.typeMid == t.typeMid
-                    Text(
-                        t.typeName,
-                        fontSize = 15.sp,
-                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(end = 16.dp).clickable { selectType(t) }
-                    )
+                    Box(
+                        Modifier.padding(end = 8.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                            .clickable { selectType(t) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            t.typeName,
+                            fontSize = 14.sp,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                        )
+                    }
                 }
             }
 
