@@ -194,60 +194,58 @@ fun DramaDetailScreen(
                     modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
                 )
 
-                // 右下角操作（对齐短剧详情交互：选集/换源）
+                // 右侧操作列（对齐短剧详情交互）
                 if (!isFullscreen) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 14.dp, bottom = 120.dp),
+                            .padding(end = 12.dp, bottom = 120.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        ActionBubble(text = "点赞", onClick = { scope.launch { interactionRepo.like(detail.vodId, mid = 13) } })
-                        ActionBubble(text = if (isFav) "已收藏" else "收藏", onClick = { scope.launch { val ok = interactionRepo.toggleFavorite(detail.vodId, detail.vodName, detail.vodPic, mid = 13, currentlyFav = isFav); if (ok) isFav = !isFav } })
-                        ActionBubble(text = "评论", onClick = { onOpenComments(detail.vodId, 13) })
-                        ActionBubble(text = "分享", onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "我在看《${detail.vodName}》")
+                        ActionIconBubble(icon = if (isFav) "favorite_rounded" else "favorite_border", text = if (isFav) "已收藏" else "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) {
+                            scope.launch {
+                                runCatching { interactionRepo.toggleFavorite(detail.vodId, 13) }
+                                    .onSuccess { isFav = it; android.widget.Toast.makeText(context, if (it) "已收藏" else "已取消收藏", android.widget.Toast.LENGTH_SHORT).show() }
+                                    .onFailure { android.widget.Toast.makeText(context, "操作失败", android.widget.Toast.LENGTH_SHORT).show() }
                             }
+                        }
+                        ActionIconBubble(icon = "chat_bubble_outline_rounded", text = "评论", tint = Color.White) {
+                            onOpenComments(detail.vodId, 13)
+                        }
+                        ActionIconBubble(icon = "menu_book_rounded", text = "选集", tint = Color.White) { showEpisodeSheet = true }
+                        ActionIconBubble(icon = "autorenew_rounded", text = "换源", tint = Color.White) { if (sources.size > 1) showSourceSheet = true else android.widget.Toast.makeText(context, "暂无其他播放源", android.widget.Toast.LENGTH_SHORT).show() }
+                        ActionIconBubble(icon = "share_rounded", text = "分享", tint = Color.White) {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail.vodName}》") }
                             context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                        })
-                        ActionBubble(text = "选集", onClick = { showEpisodeSheet = true })
-                        if (sources.size > 1) {
-                            ActionBubble(text = "换源", onClick = { showSourceSheet = true })
                         }
                     }
+                }
 
-                    // 底部标题信息
+                // 底部信息区
+                if (!isFullscreen) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(start = 16.dp, end = 88.dp, bottom = 36.dp)
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+                            .padding(start = 16.dp, end = 84.dp, bottom = 24.dp, top = 40.dp)
                     ) {
-                        Text(
-                            text = detail.vodName,
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text(detail.vodName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(6.dp))
-                        val epName = episodes.getOrNull(pagerState.currentPage)?.name?.ifBlank { "第${pagerState.currentPage + 1}集" }.orEmpty()
-                        Text(
-                            text = "$epName / 共${episodes.size}集",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 14.sp,
-                        )
-                        val meta = listOfNotNull(
-                            detail.vodYear.takeIf { it.isNotBlank() },
-                            detail.vodArea.takeIf { it.isNotBlank() },
-                            detail.vodRemarks.takeIf { it.isNotBlank() },
-                        ).joinToString(" · ")
-                        if (meta.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(meta, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val meta = listOfNotNull(detail.vodYear.takeIf { it.isNotBlank() }, detail.vodArea.takeIf { it.isNotBlank() }, detail.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if (meta.isNotBlank()) Text(meta, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                        Spacer(Modifier.height(6.dp))
+                        if (detail.vodBlurb.isNotBlank()) {
+                            Text(detail.vodBlurb, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("第 ${state.episodeIndex + 1}/${episodes.size} 集", color = Color.White, fontSize = 12.sp)
+                            if ((source?.show ?: "").isNotBlank()) {
+                                Spacer(Modifier.width(10.dp))
+                                Text(source?.show ?: "", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
@@ -491,7 +489,7 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActionBubble(text: String, onClick: () -> Unit) {
+private fun ActionIconBubble(icon: String, text: String, tint: Color = Color.White, onClick: () -> Unit) {
     Column(
         modifier = Modifier.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -502,10 +500,10 @@ private fun ActionBubble(text: String, onClick: () -> Unit) {
                 .background(Color.Black.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            AppIcon("keyboard_arrow_down_rounded", contentDescription = text, tint = Color.White)
+            AppIcon(icon, contentDescription = text, tint = tint, size = 22.sp)
         }
         Spacer(Modifier.height(4.dp))
-        Text(text = text, color = Color.White, fontSize = 12.sp)
+        Text(text = text, color = Color.White, fontSize = 11.sp)
     }
 }
 
