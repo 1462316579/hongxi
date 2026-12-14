@@ -136,7 +136,16 @@ fun VideoDetailScreen(
             .build()
             .apply { playWhenReady = true }
     }
-    DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching {
+                exoPlayer.clearVideoSurface()
+                exoPlayer.stop()
+                exoPlayer.clearMediaItems()
+                exoPlayer.release()
+            }
+        }
+    }
 
     var adShown by remember { mutableStateOf(false) }
     LaunchedEffect(detail?.vodId) {
@@ -408,7 +417,12 @@ fun VideoDetailScreen(
                                 )
                             }
                     ) {
-                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize(), update = { it.player = exoPlayer })
+                        AndroidView(
+                            factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
+                            modifier = Modifier.fillMaxSize(),
+                            update = { it.player = exoPlayer },
+                            onRelease = { view -> view.player = null }
+                        )
                         if (buffering && playError == null) {
                             com.example.myandroidapp.ui.components.AssetGifImage(
                                 assetName = "image/loading.gif",
@@ -812,20 +826,14 @@ fun VideoDetailScreen(
                                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        if (selected) {
-                                                            AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
-                                                            Spacer(Modifier.width(4.dp))
-                                                        }
-                                                        Text(
-                                                            ep.name.ifBlank { "第${idx + 1}集" },
-                                                            color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                            fontSize = 13.sp,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
+                                                    Text(
+                                                        ep.name.ifBlank { "第${idx + 1}集" },
+                                                        color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        fontSize = 13.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
                                         }
