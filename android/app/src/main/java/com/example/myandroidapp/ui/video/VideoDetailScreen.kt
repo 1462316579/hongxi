@@ -1068,22 +1068,39 @@ fun VideoDetailScreen(
 
     if (showSourceSheet && sources.isNotEmpty()) {
         ModalBottomSheet(onDismissRequest = { showSourceSheet = false }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("选择播放源", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text(
+                    "选择播放源",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
                 sources.forEachIndexed { idx, s ->
                     val selected = idx == sourceIndex
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) Color(0xFFEAF7F1) else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable {
-                            sourceIndex = idx; episodeIndex = 0; showSourceSheet = false
-                        }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { sourceIndex = idx; episodeIndex = 0; showSourceSheet = false }
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.displayName, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Color(0xFF2FA36B) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Text("${s.episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(
+                            s.displayName,
+                            fontSize = 18.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) Color(0xFF2F7DF6) else MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "共${s.episodes.size}集",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (idx != sources.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
