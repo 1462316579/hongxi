@@ -56,6 +56,7 @@ fun WatchTogetherScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var keyword by remember { mutableStateOf("") }
+    var showSearch by remember { mutableStateOf(false) }
     var joining by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var passwordRoom by remember { mutableStateOf<WatchRoomItem?>(null) }
@@ -113,13 +114,16 @@ fun WatchTogetherScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("一起看") },
+                title = { Text("一起看", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         AppIcon("arrow_back_rounded", contentDescription = "返回")
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showSearch = !showSearch }) {
+                        AppIcon("search_rounded", contentDescription = "搜索")
+                    }
                     IconButton(onClick = { load() }) {
                         AppIcon("refresh_rounded", contentDescription = "刷新")
                     }
@@ -138,18 +142,19 @@ fun WatchTogetherScreen(
                 .padding(inner)
                 .padding(horizontal = 16.dp)
         ) {
-            OutlinedTextField(
-                value = keyword,
-                onValueChange = { keyword = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("搜索房间/片名") },
-                trailingIcon = {
-                    Button(onClick = { load() }, enabled = !loading) { Text("搜索") }
-                }
-            )
-
-            Spacer(Modifier.height(8.dp))
+            if (showSearch) {
+                OutlinedTextField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("搜索房间/片名") },
+                    trailingIcon = {
+                        Button(onClick = { load() }, enabled = !loading) { Text("搜索") }
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             if (message != null) {
                 Text(message ?: "", color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(8.dp))
