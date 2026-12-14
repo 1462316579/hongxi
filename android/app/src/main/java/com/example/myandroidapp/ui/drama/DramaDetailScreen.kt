@@ -494,9 +494,31 @@ private fun DramaEpisodePlayerPage(
             }
         }
 
-        // 底部进度条
-        if (durationMs > 0) {
-            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        // 底部进度条 + 播放/暂停
+        Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isPlaying) "暂停" else "播放",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .clickable { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                val total = (durationMs / 1000).coerceAtLeast(0)
+                val cur = (positionMs / 1000).coerceAtLeast(0)
+                Text(
+                    text = String.format("%02d:%02d/%02d:%02d", cur / 60, cur % 60, total / 60, total % 60),
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.sp
+                )
+            }
+            if (durationMs > 0) {
                 LinearProgressIndicator(
                     progress = { (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(2.dp),
