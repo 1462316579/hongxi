@@ -18,14 +18,16 @@ import com.example.myandroidapp.data.model.VideoItem
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
 
+private data class SearchHit(val item: VideoItem, val typeMid: Int)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
+fun SearchScreen(onBack: () -> Unit, onOpenItem: (mid: Int, id: Int, name: String, pic: String) -> Unit) {
     val api = remember { ApiClient.api }
     val gson = remember { Gson() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var items by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var items by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
@@ -45,8 +47,18 @@ fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
                     res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
                     else -> com.google.gson.JsonArray()
                 }
-                val list = arr.mapNotNull { runCatching { gson.fromJson(it, VideoItem::class.java) }.getOrNull() }.filter { it.vodId > 0 }
-                items = if (reset) list else (items + list).distinctBy { it.vodId }
+                val list = arr.mapNotNull { el ->
+                    runCatching {
+                        val obj = el.asJsonObject
+                        val item = gson.fromJson(obj, VideoItem::class.java) ?: return@runCatching null
+                        if (item.vodId <= 0) return@runCatching null
+                        val mid = obj.get("type_mid")?.takeIf { !it.isJsonNull }?.asInt
+                            ?: obj.get("mid")?.takeIf { !it.isJsonNull }?.asInt
+                            ?: 0
+                        SearchHit(item = item, typeMid = mid)
+                    }.getOrNull()
+                }
+                items = if (reset) list else (items + list).distinctBy { "${it.typeMid}-${it.item.vodId}" }
                 page = targetPage
                 val pagecount = res.get("pagecount")?.takeIf { !it.isJsonNull }?.asInt ?: if (list.size < 30) targetPage else targetPage + 1
                 hasMore = targetPage < pagecount && list.isNotEmpty()
@@ -65,12 +77,21 @@ fun SearchScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
                 loading -> Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 error != null -> Text(error ?: "搜索失败", color = MaterialTheme.colorScheme.error)
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(items, key = { it.vodId }) { item ->
-                        Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onOpenVideo(item.vodId) }) {
+                    items(items, key = { "${it.typeMid}-${it.item.vodId}" }) { hit ->
+                        val item = hit.item
+                        Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onOpenItem(hit.typeMid, item.vodId, item.vodName, item.vodPic) }) {
                             Row(Modifier.padding(10.dp)) {
                                 AsyncImage(model = ApiClient.resolveUrl(item.vodPic), contentDescription = item.vodName, modifier = Modifier.size(72.dp, 96.dp), contentScale = ContentScale.Crop)
                                 Spacer(Modifier.width(10.dp))
-                                Column { Text(item.vodName); Spacer(Modifier.height(4.dp)); Text(item.vodRemarks, style = MaterialTheme.typography.bodySmall) }
+                                Column {
+                                    Text(item.vodName)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(item.vodRemarks, style = MaterialTheme.typography.bodySmall)
+                                    if (hit.typeMid == 2 || hit.typeMid == 12) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(if (hit.typeMid == 2) "小说" else "漫画", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
                             }
                         }
                     }

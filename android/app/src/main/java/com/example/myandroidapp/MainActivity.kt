@@ -333,7 +333,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("search") {
-                            SearchScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") })
+                            SearchScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenItem = { mid, id, name, _ ->
+                                    when (mid) {
+                                        2 -> navController.navigate("novel/read/$id?title=${Uri.encode(name)}&chapter=0")
+                                        12 -> navController.navigate("comic/read/$id?title=${Uri.encode(name)}&chapter=0")
+                                        else -> navController.navigate("video/detail/$id")
+                                    }
+                                }
+                            )
                         }
                         composable("categories") { CategoriesScreen(onBack = { navController.popBackStack() }, onOpenVideo = { id -> navController.navigate("video/detail/$id") }, onOpenDrama = { id -> navController.navigate("drama/detail/$id") }) }
                         composable("categoryVideos/{typeId}?name={name}", arguments = listOf(navArgument("typeId") { type = NavType.IntType }, navArgument("name") { type = NavType.StringType; defaultValue = "" })) { backStackEntry ->
