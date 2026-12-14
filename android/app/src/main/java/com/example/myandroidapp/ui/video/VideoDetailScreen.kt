@@ -717,15 +717,7 @@ fun VideoDetailScreen(
                                         else -> "精彩内容持续更新"
                                     }
                                     Text(subLine, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color(0xFF6B7280))
-                                    Spacer(Modifier.height(6.dp))
-                                    val hitsText = "${detail!!.vodHits} 人在看"
-                                    Text(
-                                        hitsText,
-                                        fontSize = 12.sp,
-                                        color = Color(0xFF9CA3AF),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+
                                 }
                             }
                             Spacer(Modifier.height(18.dp))

@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -61,6 +66,7 @@ fun HomeScreen(
     var categories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
     var selectedTypeId by remember { mutableIntStateOf(0) } // 0 = 推荐
     var categoryItems by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var categorySort by remember { mutableStateOf("new") }
     var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var noticeText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -106,11 +112,11 @@ fun HomeScreen(
         }.filter { it.vodPic.isNotBlank() || it.vodId > 0 }
     }
 
-    fun loadCategory(typeId: Int, page: Int = 1, append: Boolean = false) {
+    fun loadCategory(typeId: Int, page: Int = 1, append: Boolean = false, sort: String = categorySort) {
         scope.launch {
             if (append) loadingMore = true else { loading = true; error = null }
             runCatching {
-                val res = api.getClassify(typeId = typeId, page = page, limit = 30)
+                val res = api.getClassify(typeId = typeId, page = page, limit = 30, sort = sort)
                 val list = parseList(res)
                 categoryItems = if (append) (categoryItems + list).distinctBy { it.vodId } else list
                 categoryPage = page
@@ -196,7 +202,8 @@ fun HomeScreen(
             categoryItems = emptyList()
             categoryPage = 1
             categoryHasMore = true
-            loadCategory(selectedTypeId, page = 1, append = false)
+            categorySort = "new"
+            loadCategory(selectedTypeId, page = 1, append = false, sort = "new")
         }
     }
 
@@ -290,7 +297,7 @@ fun HomeScreen(
                 tabs.forEachIndexed { index, tab ->
                     val selected = tab.typeId == selectedTypeId
                     Column(
-                        modifier = Modifier.padding(end = 20.dp).clickable { selectedTypeId = tab.typeId },
+                        modifier = Modifier.padding(end = 20.dp).clickable { selectedTypeId = tab.typeId; if (tab.typeId != 0) { categorySort = "new" } },
                         horizontalAlignment = Alignment.Start
                     ) {
                         Text(
@@ -445,35 +452,59 @@ fun HomeScreen(
                     }
                 }
                 else -> {
-                    val gridRows = categoryItems.chunked(2)
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(gridRows.size, key = { "catrow-$it-${gridRows[it].firstOrNull()?.vodId ?: 0}" }) { rowIndex ->
-                            val row = gridRows[rowIndex]
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                row.forEach { item ->
-                                    Box(Modifier.weight(1f)) { VideoGridCard(item = item, onClick = { onOpenVideo(item.vodId) }) }
+                    Column(Modifier.fillMaxSize()) {
+                        // 分类排序筛选（对齐 maccms10-app）
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("最新" to "new", "最热" to "hits", "评分" to "score").forEach { (label, key) ->
+                                val sel = categorySort == key
+                                Box(
+                                    Modifier
+                                        .padding(end = 14.dp, bottom = 4.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (sel) Color(0xFFEAF2FF) else Color.Transparent)
+                                        .clickable { if (categorySort != key) { categorySort = key; loadCategory(selectedTypeId, page = 1, append = false, sort = key) } }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(label, fontSize = 14.sp, color = if (sel) Color(0xFF2F7BFF) else Color(0xFF333333))
                                 }
-                                if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (categoryItems.isEmpty()) {
-                            item { Text("该分类暂无内容") }
-                        }
-                        if (categoryItems.isNotEmpty()) {
-                            item {
-                                LaunchedEffect(categoryItems.size, categoryHasMore, loadingMore) {
-                                    if (categoryHasMore && !loadingMore && !loading) {
-                                        loadCategory(selectedTypeId, page = categoryPage + 1, append = true)
+
+                        val catGridState = rememberLazyGridState()
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            state = catGridState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 100.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            gridItems(categoryItems, key = { "cat-${it.vodId}" }) { item ->
+                                VideoGridCard(item = item, onClick = { onOpenVideo(item.vodId) })
+                            }
+                            if (categoryItems.isEmpty() && !loading) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        Text("该分类暂无内容", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                LaunchedEffect(categoryItems.size, categoryHasMore, loadingMore, loading) {
+                                    val last = catGridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                    if (categoryHasMore && !loadingMore && !loading && categoryItems.isNotEmpty() && last >= categoryItems.size - 6) {
+                                        loadCategory(selectedTypeId, page = categoryPage + 1, append = true, sort = categorySort)
                                     }
                                 }
                                 if (loadingMore) {
                                     Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                     }
+                                } else {
+                                    Spacer(Modifier.height(8.dp))
                                 }
                             }
                         }

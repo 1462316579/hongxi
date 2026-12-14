@@ -3,6 +3,7 @@ package com.example.myandroidapp.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -70,17 +71,26 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
                     res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
                     else -> res
                 }
+                // maccms10-app: schedule may be under root.schedule, or root itself
+                val scheduleObj: JsonObject = when {
+                    root.has("schedule") && root.get("schedule").isJsonObject -> root.getAsJsonObject("schedule")
+                    else -> root
+                }
                 val map = mutableMapOf<String, List<VideoItem>>()
-                for ((k, v) in root.entrySet()) {
+                for ((k, v) in scheduleObj.entrySet()) {
                     if (v != null && v.isJsonArray) {
                         map[k] = parseItems(v.asJsonArray.map { it })
                     } else if (v != null && v.isJsonObject) {
-                        // sometimes nested {list:[]}
                         val obj = v.asJsonObject
                         if (obj.has("list") && obj.get("list").isJsonArray) {
                             map[k] = parseItems(obj.getAsJsonArray("list").map { it })
                         }
                     }
+                }
+                // banner may be at root level
+                val bannerVal = root.get("banner") ?: res.get("banner")
+                if (bannerVal != null && bannerVal.isJsonArray) {
+                    map["banner"] = parseItems(bannerVal.asJsonArray.map { it })
                 }
                 data = map
                 loading = false
@@ -107,7 +117,10 @@ fun ScheduleScreen(onBack: () -> Unit, onOpenVideo: (Int) -> Unit) {
     val items = candidates.firstNotNullOfOrNull { data[it] } ?: emptyList()
     val accent = Color(0xFF2F7DF6)
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0.dp)
+    ) { inner ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
