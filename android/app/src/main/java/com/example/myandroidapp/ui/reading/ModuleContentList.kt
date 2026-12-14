@@ -203,7 +203,7 @@ fun ModuleContentList(
                     fontSize = 16.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    modifier = Modifier.padding(end = 18.dp)
+                    modifier = Modifier.padding(end = 18.dp).clickable { selectCategory(id) }
                 )
             }
         }
@@ -219,7 +219,7 @@ fun ModuleContentList(
                         .padding(horizontal = 16.dp)
                 ) {
                     (listOf("全部") + classOptions).forEach { t ->
-                        val selected = classSelected == t
+                        val selected = (t == "全部" && classSelected == null) || classSelected == t
                         Box(
                             Modifier
                                 .padding(end = 14.dp)
