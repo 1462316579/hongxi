@@ -57,9 +57,10 @@ fun TaskCenterScreen(onBack: () -> Unit) {
         scope.launch {
             runCatching { repo.fetchTasks() }
                 .onSuccess { res ->
+                    val root = res
                     val data = if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
-                    points = asInt(data, "points", asInt(data, "user_points", asInt(data, "score")))
-                    todayEarned = asInt(data, "today_earned", asInt(data, "today_points"))
+                    points = asInt(data, "points", asInt(root, "points", asInt(data, "user_points", asInt(root, "score", 0))))
+                    todayEarned = asInt(data, "today_earned", asInt(root, "today_earned", asInt(data, "today_points", 0)))
                     sign = when {
                         data.has("sign") && data.get("sign").isJsonObject -> data.getAsJsonObject("sign")
                         data.has("sign_info") && data.get("sign_info").isJsonObject -> data.getAsJsonObject("sign_info")
@@ -67,14 +68,15 @@ fun TaskCenterScreen(onBack: () -> Unit) {
                     }
                     val taskArr = when {
                         data.get("tasks")?.isJsonArray == true -> data.getAsJsonArray("tasks")
+                        root.get("tasks")?.isJsonArray == true -> root.getAsJsonArray("tasks")
                         data.get("list")?.isJsonArray == true -> data.getAsJsonArray("list")
                         data.get("task_list")?.isJsonArray == true -> data.getAsJsonArray("task_list")
                         else -> com.google.gson.JsonArray()
                     }
                     tasks = taskArr.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
-                        .filter { asInt(it, "task_status", asInt(it, "status_flag", 1)) != 0 }
                     val milestoneArr = when {
                         data.get("milestones")?.isJsonArray == true -> data.getAsJsonArray("milestones")
+                        root.get("milestones")?.isJsonArray == true -> root.getAsJsonArray("milestones")
                         sign?.get("milestones")?.isJsonArray == true -> sign!!.getAsJsonArray("milestones")
                         data.get("sign_milestones")?.isJsonArray == true -> data.getAsJsonArray("sign_milestones")
                         else -> com.google.gson.JsonArray()
