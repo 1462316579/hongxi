@@ -52,6 +52,7 @@ fun PlayerGestureOverlay(
     boostSpeed: Float = 2.0f,
     onLongPressCenter: () -> Unit,
     onTap: () -> Unit = {},
+    onDoubleTap: () -> Unit = {},
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     var isBoosting by remember { mutableStateOf(false) }
@@ -61,6 +62,8 @@ fun PlayerGestureOverlay(
     var normalSpeed by remember { mutableFloatStateOf(1.0f) }
     var startOffset by remember { mutableStateOf(Offset.Zero) }
     var lockedByGesture by remember { mutableStateOf(false) }
+    var lastTapTime by remember { mutableStateOf(0L) }
+    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
 
     fun setSpeed(speed: Float) {
         runCatching { exoPlayer.setPlaybackSpeed(speed) }
@@ -163,8 +166,18 @@ fun PlayerGestureOverlay(
                             }
                         }
                     } else {
-                        // tap (released before long press)
-                        onTap()
+                        // tap / double-tap
+                        val now = System.currentTimeMillis()
+                        val dt = now - lastTapTime
+                        val dist = (lastTapPos - startOffset).getDistance()
+                        if (dt in 0..280 && dist < 120f) {
+                            lastTapTime = 0L
+                            onDoubleTap()
+                        } else {
+                            lastTapTime = now
+                            lastTapPos = startOffset
+                            onTap()
+                        }
                     }
                 }
             }

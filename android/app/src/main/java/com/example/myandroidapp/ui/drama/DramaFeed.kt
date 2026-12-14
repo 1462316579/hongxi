@@ -55,6 +55,8 @@ import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.model.VideoDetail
 import com.example.myandroidapp.data.model.VideoItem
 import com.example.myandroidapp.data.repository.DramaRepository
+import kotlinx.coroutines.launch
+import com.example.myandroidapp.data.repository.InteractionRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +87,10 @@ fun DramaFeedCard(
     var isBuffering by remember(item.vodId) { mutableStateOf(false) }
     var showSettings by remember(item.vodId) { mutableStateOf(false) }
     var speed by remember(item.vodId) { mutableStateOf(1.0f) }
+    var isLiked by remember(item.vodId) { mutableStateOf(false) }
+    var showLikeHeart by remember(item.vodId) { mutableStateOf(false) }
+    val interactionRepo = remember { InteractionRepository() }
+    val likeScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val exoPlayer = remember(item.vodId) {
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
@@ -254,9 +260,24 @@ fun DramaFeedCard(
                 modifier = Modifier.fillMaxSize(),
                 boostSpeed = 2.0f,
                 onLongPressCenter = { showSettings = true },
-                onTap = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
+                onTap = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                onDoubleTap = {
+                    val next = !isLiked
+                    isLiked = next
+                    showLikeHeart = true
+                    likeScope.launch {
+                        runCatching { interactionRepo.toggleLike(item.vodId, item.vodName, item.vodPic, 13, isLiked = !next) }
+                        kotlinx.coroutines.delay(700)
+                        showLikeHeart = false
+                    }
+                }
             )
 
+            if (showLikeHeart) {
+                Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+                    AppIcon("favorite_rounded", contentDescription = "点赞", tint = Color(0xFFFF4D6D), size = 72.sp)
+                }
+            }
             if (!isPlaying && !isBuffering && error == null) {
                 Box(
                     modifier = Modifier.align(Alignment.Center).size(64.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(32.dp)).clickable { exoPlayer.play() },

@@ -1,10 +1,12 @@
 package com.example.myandroidapp.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,7 +23,6 @@ import coil.compose.AsyncImage
 import com.example.myandroidapp.data.api.ApiClient
 import com.example.myandroidapp.data.session.SessionManager
 import com.example.myandroidapp.ui.icon.AppIcon
-import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 
 private data class LikeItem(val id: Int, val vodId: Int, val mid: Int, val name: String, val pic: String)
@@ -33,9 +34,6 @@ fun LikesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name: Str
     var items by remember { mutableStateOf<List<LikeItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    val modules = listOf(0 to "全部", 1 to "剧集", 13 to "短剧", 2 to "小说", 12 to "漫画")
-    var selectedMid by remember { mutableIntStateOf(0) }
-    var gen by remember { mutableIntStateOf(0) }
 
     fun parseList(arr: com.google.gson.JsonArray, fallbackMid: Int): List<LikeItem> {
         return arr.mapNotNull { el ->
@@ -52,83 +50,102 @@ fun LikesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name: Str
 
     fun fetch() {
         if (!SessionManager.isLoggedIn) { error = "请先登录"; loading = false; return }
-        val myGen = ++gen
         loading = true; error = null
         scope.launch {
             runCatching {
-                if (selectedMid == 0) {
-                    val mids = listOf(1, 13, 2, 12)
-                    val merged = mutableListOf<LikeItem>()
-                    for (m in mids) {
-                        val res = ApiClient.api.getLikes(mid = m, page = 1, limit = 20)
-                        val arr = when {
-                            res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
-                            res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
-                            else -> com.google.gson.JsonArray()
-                        }
-                        merged.addAll(parseList(arr, m))
-                    }
-                    val seen = HashSet<String>()
-                    merged.filter { seen.add("${it.mid}-${it.vodId}-${it.id}") }
-                } else {
-                    val res = ApiClient.api.getLikes(mid = selectedMid, page = 1, limit = 50)
-                    val arr = when {
-                        res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
-                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
-                        else -> com.google.gson.JsonArray()
-                    }
-                    parseList(arr, selectedMid)
+                val res = ApiClient.api.getLikes(mid = 13, page = 1, limit = 100)
+                val arr = when {
+                    res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
+                    res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                    res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
+                    else -> com.google.gson.JsonArray()
                 }
-            }.onSuccess {
-                if (myGen != gen) return@launch
-                items = it
-                loading = false
-            }.onFailure {
-                if (myGen != gen) return@launch
-                error = it.message; loading = false
-            }
+                parseList(arr, 13)
+            }.onSuccess { items = it; loading = false }
+                .onFailure { error = it.message; loading = false }
         }
     }
 
-    LaunchedEffect(selectedMid) { fetch() }
+    LaunchedEffect(Unit) { fetch() }
 
-    Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(title = { Text("我的喜欢") }, navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
-    }) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner)) {
-            androidx.compose.foundation.lazy.LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp)
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                itemsIndexed(modules) { _, pair ->
-                    val (mid, label) = pair
-                    FilterChip(selected = selectedMid == mid, onClick = { selectedMid = mid }, label = { Text(label) })
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .border(1.dp, Color(0xFFE5E7EB), CircleShape)
+                        .align(Alignment.CenterStart)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon("arrow_back_rounded", contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface, size = 20.sp)
+                    }
                 }
+                Text(
+                    "我的喜欢",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                Spacer(Modifier.size(40.dp).align(Alignment.CenterEnd))
             }
-            HorizontalDivider()
-            when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
-                items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无喜欢内容", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(items, key = { _, it -> "${it.mid}-${it.vodId}-${it.id}" }) { _, item ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.mid, item.vodId, item.name, item.pic) }) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(
-                                    model = ApiClient.resolveUrl(item.pic),
-                                    contentDescription = item.name,
-                                    modifier = Modifier.width(72.dp).height(96.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(moduleLabel(item.mid), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    ) { inner ->
+        when {
+            loading -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            error != null && items.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text(error ?: "加载失败") }
+            items.isEmpty() -> Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { Text("暂无喜欢内容", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(inner),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                itemsIndexed(items, key = { _, it -> "${it.mid}-${it.vodId}-${it.id}" }) { _, item ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.mid, item.vodId, item.name, item.pic) }
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFECEFF3))) {
+                                val pic = item.pic.trim()
+                                if (pic.isNotBlank()) {
+                                    AsyncImage(model = ApiClient.resolveUrl(pic), contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                } else {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        AppIcon("movie_rounded", contentDescription = null, tint = Color(0xFF9AA0A6), size = 28.sp)
+                                    }
                                 }
-                                AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("短剧", color = Color.White, fontSize = 10.sp)
+                                }
                             }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name.ifBlank { "短剧 ${item.vodId}" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(8.dp))
+                                Text("已喜欢短剧", fontSize = 13.sp, color = Color(0xFF2F7DF6), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -136,5 +153,3 @@ fun LikesScreen(onBack: () -> Unit, onOpenItem: (mid: Int, vodId: Int, name: Str
         }
     }
 }
-
-private fun moduleLabel(mid: Int): String = when (mid) { 13 -> "短剧"; 2 -> "小说"; 12 -> "漫画"; else -> "剧集" }
