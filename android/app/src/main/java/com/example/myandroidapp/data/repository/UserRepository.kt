@@ -121,6 +121,34 @@ class UserRepository {
 
     suspend fun fetchMemberInfo(): JsonObject = api.getMemberInfo()
 
+    suspend fun redeemCard(code: String): JsonObject {
+        val res = api.redeemCard(mapOf("code" to code))
+        if (!isOk(res)) error(msg(res, "兑换失败"))
+        return res
+    }
+
+    suspend fun buyMallGoods(goodsId: Int, payType: String = "points"): JsonObject {
+        val res = api.buyMallGoods(mapOf("goods_id" to goodsId, "pay_type" to payType))
+        if (!isOk(res)) error(msg(res, "购买失败"))
+        return if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+    }
+
+    suspend fun fetchPaymentConfig(): JsonObject = api.getPaymentConfig()
+
+    suspend fun goPay(orderCode: String, payType: String = "", payment: String = ""): JsonObject {
+        val body = mutableMapOf<String, Any>("order_code" to orderCode)
+        if (payType.isNotBlank()) body["pay_type"] = payType
+        if (payment.isNotBlank()) body["payment"] = payment
+        val res = api.goPay(body)
+        if (!isOk(res)) error(msg(res, "获取支付信息失败"))
+        return if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+    }
+
+    suspend fun queryPaymentOrder(orderCode: String): JsonObject {
+        val res = api.queryPaymentOrder(orderCode)
+        return if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+    }
+
     suspend fun updateProfile(nickname: String, qq: String, email: String, phone: String, avatar: String = ""): AppUser {
         val body = mutableMapOf<String, Any>("nickname" to nickname, "qq" to qq, "email" to email, "phone" to phone)
         if (avatar.isNotBlank()) {

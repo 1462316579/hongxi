@@ -124,6 +124,21 @@ interface MaccmsApi {
     @GET("v1/user/member")
     suspend fun getMemberInfo(): JsonObject
 
+    @POST("v1/user/card_redeem")
+    suspend fun redeemCard(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @POST("v1/mall/buy")
+    suspend fun buyMallGoods(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @GET("v1/payment/config")
+    suspend fun getPaymentConfig(): JsonObject
+
+    @POST("v1/payment/gopay")
+    suspend fun goPay(@Body body: Map<String, @JvmSuppressWildcards Any>): JsonObject
+
+    @GET("v1/payment/order_status")
+    suspend fun queryPaymentOrder(@Query("order_code") orderCode: String): JsonObject
+
     @GET("v1/banners")
     suspend fun getBanners(@Query("limit") limit: Int = 8): JsonObject
 
