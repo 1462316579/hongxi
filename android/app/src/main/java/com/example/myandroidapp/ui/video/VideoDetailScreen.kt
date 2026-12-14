@@ -531,6 +531,40 @@ fun VideoDetailScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
+
+                stickyHeader {
+                    Surface(color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            listOf("详情" to 0, "评论${if (comments.isNotEmpty()) " ${comments.size}" else ""}" to 1, "影评${if (reviews.isNotEmpty()) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
+                                val selected = tab == i
+                                Column(
+                                    modifier = Modifier.padding(end = 20.dp).clickable { tab = i },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = if (selected) 20.sp else 16.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Box(
+                                        Modifier.height(3.dp).width(32.dp).background(
+                                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                            RoundedCornerShape(2.dp)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                when (tab) {
+                    0 -> {
                 item {
                     // 视频信息卡（对齐 vedios_content.dart：海报+标题/详情+标签+操作按钮，同一卡片）
                     Surface(
@@ -622,39 +656,6 @@ fun VideoDetailScreen(
                     }
                 }
 
-                stickyHeader {
-                    Surface(color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            listOf("详情" to 0, "评论${if (comments.isNotEmpty()) " ${comments.size}" else ""}" to 1, "影评${if (reviews.isNotEmpty()) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
-                                val selected = tab == i
-                                Column(
-                                    modifier = Modifier.padding(end = 20.dp).clickable { tab = i },
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = if (selected) 20.sp else 16.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Box(
-                                        Modifier.height(3.dp).width(32.dp).background(
-                                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                            RoundedCornerShape(2.dp)
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                when (tab) {
-                    0 -> {
                         item {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 // 选集卡片
