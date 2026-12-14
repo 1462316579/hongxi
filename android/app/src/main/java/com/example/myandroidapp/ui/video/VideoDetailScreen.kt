@@ -473,62 +473,40 @@ fun VideoDetailScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
-                        item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(onClick = {
-                                val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
-                                val cur = exoPlayer.playbackParameters.speed
-                                val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
-                                playbackSpeed = next
-                                exoPlayer.setPlaybackSpeed(next)
-                                android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
-                            }, label = { Text("倍速 ${playbackSpeed}x") }, leadingIcon = { AppIcon("tune_rounded", contentDescription = null, size = 16.sp) })
-                            AssistChip(onClick = { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }, label = { Text(if (danmakuEnabled) "弹幕开" else "弹幕") }, leadingIcon = { AppIcon("subtitles_rounded", contentDescription = null, size = 16.sp) })
-                            AssistChip(onClick = { android.widget.Toast.makeText(context, "投屏功能待接入", android.widget.Toast.LENGTH_SHORT).show() }, label = { Text("投屏") }, leadingIcon = { AppIcon("cast_connected_rounded", contentDescription = null, size = 16.sp) })
-                            AssistChip(onClick = {
-                                val act = context as? android.app.Activity
-                                if (act != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                    val params = android.app.PictureInPictureParams.Builder()
-                                        .setAspectRatio(android.util.Rational(16, 9))
-                                        .build()
-                                    runCatching { act.enterPictureInPictureMode(params) }
-                                } else {
-                                    android.widget.Toast.makeText(context, "当前系统不支持画中画", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            }, label = { Text("画中画") }, leadingIcon = { AppIcon("picture_in_picture_alt", contentDescription = null, size = 16.sp) })
-                        }
-                        if (danmakuEnabled) {
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = danmakuInput, onValueChange = { danmakuInput = it }, modifier = Modifier.weight(1f), placeholder = { Text("发弹幕...") }, singleLine = true, shape = RoundedCornerShape(10.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Button(onClick = {
-                                    val t = danmakuInput.trim()
-                                    if (t.isNotEmpty()) { danmakus.add(t); danmakuInput = "" }
-                                }, shape = RoundedCornerShape(10.dp)) { Text("发送") }
-                                Spacer(Modifier.width(6.dp))
-                                TextButton(onClick = { showDanmakuSettings = !showDanmakuSettings }) { Text("设置") }
-                            }
-                            if (showDanmakuSettings) {
-                                Spacer(Modifier.height(6.dp))
-                                Text("不透明度 ${(danmakuOpacity * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Slider(value = danmakuOpacity, onValueChange = { danmakuOpacity = it }, valueRange = 0.2f..1f)
-                                Text("字号 ${danmakuFontSize.toInt()}sp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Slider(value = danmakuFontSize, onValueChange = { danmakuFontSize = it }, valueRange = 12f..24f)
-                                Text("速度 ${String.format("%.1f", danmakuSpeed)}x", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Slider(value = danmakuSpeed, onValueChange = { danmakuSpeed = it }, valueRange = 0.5f..2f)
-                            }
-                        }
-                    }
-                
-                }
 
-                if (isFullscreen) {
-                    PlayerBlock(Modifier.fillMaxSize())
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
+                        item {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AssistChip(onClick = {
+                                        val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                                        val cur = exoPlayer.playbackParameters.speed
+                                        val next = speeds.firstOrNull { it > cur + 0.01f } ?: 1.0f
+                                        playbackSpeed = next
+                                        exoPlayer.setPlaybackSpeed(next)
+                                        android.widget.Toast.makeText(context, "倍速 ${next}x", android.widget.Toast.LENGTH_SHORT).show()
+                                    }, label = { Text("倍速 ${playbackSpeed}x") })
+                                    AssistChip(onClick = { danmakuEnabled = !danmakuEnabled; if (danmakuEnabled && danmakus.isEmpty()) { danmakus.addAll(listOf("欢迎观看", "这部不错", "画质可以", "一起看吧")) } }, label = { Text(if (danmakuEnabled) "弹幕开" else "弹幕关") })
+                                    AssistChip(onClick = { showDanmakuSettings = !showDanmakuSettings }, label = { Text("弹幕设置") })
+                                }
+                                if (danmakuEnabled) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(value = danmakuInput, onValueChange = { danmakuInput = it }, modifier = Modifier.weight(1f), placeholder = { Text("发个友善的弹幕见证当下") }, singleLine = true, shape = RoundedCornerShape(10.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(onClick = { val t = danmakuInput.trim(); if (t.isNotEmpty()) { danmakus.add(t); danmakuInput = "" } }, shape = RoundedCornerShape(10.dp)) { Text("发送") }
+                                    }
+                                    if (showDanmakuSettings) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text("不透明度 ${(danmakuOpacity * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Slider(value = danmakuOpacity, onValueChange = { danmakuOpacity = it }, valueRange = 0.2f..1f)
+                                        Text("字号 ${danmakuFontSize.toInt()}sp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Slider(value = danmakuFontSize, onValueChange = { danmakuFontSize = it }, valueRange = 12f..24f)
+                                        Text("速度 ${String.format("%.1f", danmakuSpeed)}x", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Slider(value = danmakuSpeed, onValueChange = { danmakuSpeed = it }, valueRange = 0.5f..2f)
+                                    }
+                                }
+                            }
+                        }
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -866,16 +844,13 @@ fun VideoDetailScreen(
                         }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     }
-                
-                    }
                 }
+                    }
                 }
             }
         }
     }
 
-                    }
-                }
     if (showDownloadSheet) {
         ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
             var reverse by remember { mutableStateOf(false) }
