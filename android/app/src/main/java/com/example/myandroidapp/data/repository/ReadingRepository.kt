@@ -17,6 +17,24 @@ data class BookChapter(
     val url: String,
 )
 
+data class BookChapterSource(
+    val sid: String = "",
+    val from: String = "",
+    val note: String = "",
+    val server: String = "",
+    val order: Int = 0,
+    val chapters: List<BookChapter> = emptyList(),
+    val ps: String = "0",
+    val parse: String = "",
+) {
+    val label: String
+        get() = when {
+            note.isNotBlank() -> note
+            from.isNotBlank() && !from.equals("direct", true) -> from
+            else -> "线路$order"
+        }
+}
+
 class ReadingRepository {
     private val api get() = ApiClient.api
     private val gson = com.google.gson.Gson()
@@ -59,23 +77,78 @@ class ReadingRepository {
         return dataObj(res)
     }
 
-    suspend fun fetchNovelChapters(artId: Int): List<BookChapter> {
-        val res = api.getNovelChapters(artId)
-        val list = if (res.isJsonArray) res.getAsJsonArray("list") else null
-        val items = when {
-            res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
-            res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
-            res.has("data") && res.get("data").isJsonObject -> {
-                val d = res.getAsJsonObject("data")
-                if (d.has("list") && d.get("list").isJsonArray) d.getAsJsonArray("list") else com.google.gson.JsonArray()
+    private fun parseChapterString(raw: String, fallbackUnit: String): List<BookChapter> {
+        val normalized = raw.replace("\r", "").replace("\n", "#").replace("\\/", "/")
+        val out = mutableListOf<BookChapter>()
+        for (part in normalized.split("#")) {
+            var value = part.trim()
+            if (value.isEmpty()) continue
+            var name = ""
+            val sep = value.indexOf("$")
+            if (sep > 0) {
+                name = value.substring(0, sep).trim()
+                value = value.substring(sep + 1).trim()
+            }
+            if (value.isEmpty()) continue
+            out.add(BookChapter(id = out.size, name = name.ifBlank { "第${out.size + 1}$fallbackUnit" }, url = value))
+        }
+        return out
+    }
+
+    private fun parseChapterSources(obj: JsonObject, fallbackUnit: String): List<BookChapterSource> {
+        val arr = when {
+            obj.has("list") && obj.get("list").isJsonArray -> obj.getAsJsonArray("list")
+            obj.has("data") && obj.get("data").isJsonArray -> obj.getAsJsonArray("data")
+            obj.has("data") && obj.get("data").isJsonObject -> {
+                val d = obj.getAsJsonObject("data")
+                when {
+                    d.has("list") && d.get("list").isJsonArray -> d.getAsJsonArray("list")
+                    d.has("sources") && d.get("sources").isJsonArray -> d.getAsJsonArray("sources")
+                    else -> com.google.gson.JsonArray()
+                }
             }
             else -> com.google.gson.JsonArray()
         }
-        return items.mapNotNull { el ->
-            if (!el.isJsonObject) return@mapNotNull null
+        val sources = mutableListOf<BookChapterSource>()
+        arr.forEachIndexed { i, el ->
+            if (!el.isJsonObject) return@forEachIndexed
             val it = el.asJsonObject
-            BookChapter(id = it.int("chapter_id").takeIf { v -> v > 0 } ?: it.int("id"), name = it.str("chapter_name").ifBlank { it.str("name") }, url = it.str("chapter_url").ifBlank { it.str("url") })
+            val rawUrl = it.str("url")
+            // source-grouped format: url contains "name$url#..."
+            val chapters = if (rawUrl.contains("#") || rawUrl.contains("$")) {
+                parseChapterString(rawUrl, fallbackUnit)
+            } else {
+                // flat chapter list format
+                val one = BookChapter(
+                    id = it.int("chapter_id").takeIf { v -> v > 0 } ?: it.int("id"),
+                    name = it.str("chapter_name").ifBlank { it.str("name").ifBlank { "第${i + 1}$fallbackUnit" } },
+                    url = rawUrl.ifBlank { it.str("chapter_url") }
+                )
+                if (one.url.isBlank()) emptyList() else listOf(one)
+            }
+            if (chapters.isEmpty()) return@forEachIndexed
+            val sid = it.str("sid")
+            val from = it.str("from")
+            val note = it.str("note")
+            // if flat format (no sid/from/note and parsed as single per item), we'll merge later
+            sources.add(BookChapterSource(sid = sid, from = from, note = note, server = it.str("server"), order = i + 1, chapters = chapters, ps = it.str("ps").ifBlank { "0" }, parse = it.str("parse")))
         }
+
+        // merge flat items into one source when they look like plain chapter rows
+        val looksFlat = sources.isNotEmpty() && sources.all { it.sid.isBlank() && it.from.isBlank() && it.note.isBlank() && it.chapters.size == 1 }
+        if (looksFlat) {
+            return listOf(BookChapterSource(order = 1, chapters = sources.map { it.chapters.first() }))
+        }
+        return sources
+    }
+
+    suspend fun fetchNovelChapterSources(artId: Int): List<BookChapterSource> {
+        val res = api.getNovelChapters(artId)
+        return parseChapterSources(res, "章")
+    }
+
+    suspend fun fetchNovelChapters(artId: Int): List<BookChapter> {
+        return fetchNovelChapterSources(artId).flatMap { it.chapters }
     }
 
     suspend fun fetchComicList(typeId: Int = 0, keyword: String = "", page: Int = 1): Pair<List<BookItem>, Int> {
@@ -99,22 +172,13 @@ class ReadingRepository {
         return dataObj(res)
     }
 
-    suspend fun fetchComicChapters(mangaId: Int): List<BookChapter> {
+    suspend fun fetchComicChapterSources(mangaId: Int): List<BookChapterSource> {
         val res = api.getComicChapters(mangaId)
-        val items = when {
-            res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
-            res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
-            res.has("data") && res.get("data").isJsonObject -> {
-                val d = res.getAsJsonObject("data")
-                if (d.has("list") && d.get("list").isJsonArray) d.getAsJsonArray("list") else com.google.gson.JsonArray()
-            }
-            else -> com.google.gson.JsonArray()
-        }
-        return items.mapNotNull { el ->
-            if (!el.isJsonObject) return@mapNotNull null
-            val it = el.asJsonObject
-            BookChapter(id = it.int("chapter_id").takeIf { v -> v > 0 } ?: it.int("id"), name = it.str("chapter_name").ifBlank { it.str("name") }, url = it.str("chapter_url").ifBlank { it.str("url") })
-        }
+        return parseChapterSources(res, "话")
+    }
+
+    suspend fun fetchComicChapters(mangaId: Int): List<BookChapter> {
+        return fetchComicChapterSources(mangaId).flatMap { it.chapters }
     }
 
     /**

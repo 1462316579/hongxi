@@ -42,7 +42,9 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
     val repo = remember { ReadingRepository() }
     val interactionRepo = remember { InteractionRepository() }
     val scope = rememberCoroutineScope()
-    var chapters by remember { mutableStateOf<List<BookChapter>>(emptyList()) }
+    var sources by remember { mutableStateOf<List<com.example.myandroidapp.data.repository.BookChapterSource>>(emptyList()) }
+    var sourceIndex by remember { mutableIntStateOf(0) }
+    val chapters = sources.getOrNull(sourceIndex)?.chapters.orEmpty()
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var chapterIndex by remember { mutableIntStateOf(if (initialChapterIndex >= 0) initialChapterIndex else ReadingStore.getChapterIndex(context, ReadingStore.key("comic", mangaId))) }
@@ -67,10 +69,11 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
     LaunchedEffect(mangaId) { isFav = interactionRepo.isFavorite(mangaId, 12) }
 
     LaunchedEffect(mangaId) {
-        runCatching { repo.fetchComicChapters(mangaId) }
+        runCatching { repo.fetchComicChapterSources(mangaId) }
             .onSuccess {
-                chapters = it
-                chapterIndex = chapterIndex.coerceIn(0, (it.size - 1).coerceAtLeast(0))
+                sources = it
+                sourceIndex = 0
+                chapterIndex = chapterIndex.coerceIn(0, (it.firstOrNull()?.chapters?.size ?: 1) - 1).coerceAtLeast(0)
                 loading = false
             }
             .onFailure { error = it.message; loading = false }
@@ -91,8 +94,10 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
         return urls.distinct()
     }
 
-    fun openChapter(index: Int) {
-        val ch = chapters.getOrNull(index) ?: return
+    fun openChapter(index: Int, srcIdx: Int = sourceIndex) {
+        val list = sources.getOrNull(srcIdx)?.chapters.orEmpty()
+        val ch = list.getOrNull(index) ?: return
+        sourceIndex = srcIdx
         chapterIndex = index
         reading = true
         loadingChapter = true
@@ -133,7 +138,7 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                     images = finalImgs
                     ReadingStore.writeCache(context, "comic", mangaId, cacheId, finalImgs.joinToString("\n"))
                     // 预缓存下一章
-                    val next = chapters.getOrNull(index + 1)
+                    val next = list.getOrNull(index + 1)
                     if (next != null) {
                         val nextId = next.id.takeIf { it > 0 } ?: (index + 1)
                         val nextCached = ReadingStore.readCache(context, "comic", mangaId, nextId)
@@ -283,6 +288,14 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                 }
                 Text("亮度：${(brightness * 100).toInt()}%")
                 Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0.3f..1f)
+                if (sources.size > 1) {
+                    Text("来源")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        sources.forEachIndexed { i, src ->
+                            FilterChip(selected = sourceIndex == i, onClick = { val target = chapterIndex.coerceIn(0, (src.chapters.size - 1).coerceAtLeast(0)); showSettings = false; openChapter(target, i) }, label = { Text(src.label) })
+                        }
+                    }
+                }
                 Spacer(Modifier.height(20.dp))
             }
         }

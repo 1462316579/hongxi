@@ -48,7 +48,9 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
     val repo = remember { ReadingRepository() }
     val interactionRepo = remember { InteractionRepository() }
     val scope = rememberCoroutineScope()
-    var chapters by remember { mutableStateOf<List<BookChapter>>(emptyList()) }
+    var sources by remember { mutableStateOf<List<com.example.myandroidapp.data.repository.BookChapterSource>>(emptyList()) }
+    var sourceIndex by remember { mutableIntStateOf(0) }
+    val chapters = sources.getOrNull(sourceIndex)?.chapters.orEmpty()
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var chapterIndex by remember { mutableIntStateOf(if (initialChapterIndex >= 0) initialChapterIndex else ReadingStore.getChapterIndex(context, ReadingStore.key("novel", artId))) }
@@ -79,10 +81,11 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
     LaunchedEffect(artId) { isFav = interactionRepo.isFavorite(artId, 2) }
 
     LaunchedEffect(artId) {
-        runCatching { repo.fetchNovelChapters(artId) }
+        runCatching { repo.fetchNovelChapterSources(artId) }
             .onSuccess {
-                chapters = it
-                chapterIndex = chapterIndex.coerceIn(0, (it.size - 1).coerceAtLeast(0))
+                sources = it
+                sourceIndex = 0
+                chapterIndex = chapterIndex.coerceIn(0, (it.firstOrNull()?.chapters?.size ?: 1) - 1).coerceAtLeast(0)
                 loading = false
             }
             .onFailure { error = it.message; loading = false }
@@ -100,8 +103,10 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
         return t
     }
 
-    fun openChapter(index: Int) {
-        val ch = chapters.getOrNull(index) ?: return
+    fun openChapter(index: Int, srcIdx: Int = sourceIndex) {
+        val list = sources.getOrNull(srcIdx)?.chapters.orEmpty()
+        val ch = list.getOrNull(index) ?: return
+        sourceIndex = srcIdx
         chapterIndex = index
         reading = true
         loadingChapter = true
@@ -139,7 +144,7 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
             scrollState.scrollTo(0)
             // 预缓存下一章（不阻塞当前阅读）
             if (ok) {
-                val next = chapters.getOrNull(index + 1)
+                val next = list.getOrNull(index + 1)
                 if (next != null) {
                     val nextId = next.id.takeIf { it > 0 } ?: (index + 1)
                     val nextCached = ReadingStore.readCache(context, "novel", artId, nextId)
@@ -190,7 +195,7 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败", color = fg); Spacer(Modifier.height(8.dp)); Button(onClick = { loading = true; error = null; scope.launch { runCatching { repo.fetchNovelChapters(artId) }.onSuccess { chapters = it; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(error ?: "加载失败", color = fg); Spacer(Modifier.height(8.dp)); Button(onClick = { loading = true; error = null; scope.launch { runCatching { repo.fetchNovelChapterSources(artId) }.onSuccess { sources = it; sourceIndex = 0; loading = false }.onFailure { error = it.message; loading = false } } }) { Text("重试") } }
                 }
                 !reading -> {
                     Column(Modifier.fillMaxSize()) {
@@ -330,6 +335,14 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterChip(selected = pageMode == "scroll", onClick = { pageMode = "scroll" }, label = { Text("滚动") })
                     FilterChip(selected = pageMode == "page", onClick = { pageMode = "page" }, label = { Text("翻页") })
+                }
+                if (sources.size > 1) {
+                    Text("来源")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        sources.forEachIndexed { i, src ->
+                            FilterChip(selected = sourceIndex == i, onClick = { val target = chapterIndex.coerceIn(0, (src.chapters.size - 1).coerceAtLeast(0)); showSettings = false; openChapter(target, i) }, label = { Text(src.label) })
+                        }
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedButton(onClick = {
