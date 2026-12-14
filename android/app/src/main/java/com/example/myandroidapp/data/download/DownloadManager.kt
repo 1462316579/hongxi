@@ -248,32 +248,38 @@ object DownloadManager {
 
     private fun downloadM3u8(context: Context, id: String, task: DownloadTask) {
         val dir = File(context.getExternalFilesDir(null), "downloads/videos").apply { mkdirs() }
-        val finalFile = File(task.filePath?.takeIf { it.endsWith(".ts") || it.endsWith(".mp4") || it.endsWith(".m4s") } ?: File(dir, "${sanitize(task.title)}_${task.id}.ts").absolutePath)
-        val partFile = File(finalFile.absolutePath + ".part")
-        val metaFile = File(finalFile.absolutePath + ".m3u8meta")
-        downloadM3u8ToFile(id, task.url, finalFile, partFile, metaFile)
+        val probeName = task.url.substringBefore('?').lowercase()
+        val ext = when {
+            probeName.endsWith(".m3u8") -> "ts" // will be adjusted by playlist type
+            else -> "ts"
+        }
+        val finalFile = File(task.filePath?.takeIf { it.isNotBlank() } ?: File(dir, "${sanitize(task.title)}_${task.id}.$ext").absolutePath)
+        downloadM3u8ToFile(id, task.url, finalFile)
     }
 
-    private fun downloadM3u8ToFile(id: String, url: String, finalFile: File, partFile: File, metaFile: File) {
+    private fun downloadM3u8ToFile(id: String, url: String, finalFile: File) {
         val playlist = fetchText(url)
         val base = baseUrl(url)
         val lines = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
 
-        // Master playlist: pick best variant
+        // Master playlist: pick best variant (also media playlists may appear)
         val variants = mutableListOf<Pair<Int, String>>()
-        var lastBw = 0
-        for (line in lines) {
-            if (line.startsWith("#EXT-X-STREAM-INF")) {
-                val bw = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-                lastBw = bw
-            } else if (!line.startsWith("#") && lastBw >= 0 && lines.any { it.startsWith("#EXT-X-STREAM-INF") }) {
-                variants.add(lastBw to resolveUrl(base, line))
-                lastBw = 0
+        var lastBw: Int? = null
+        val isMaster = lines.any { it.startsWith("#EXT-X-STREAM-INF") }
+        if (isMaster) {
+            for (line in lines) {
+                if (line.startsWith("#EXT-X-STREAM-INF")) {
+                    val bw = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    lastBw = bw
+                } else if (!line.startsWith("#") && lastBw != null) {
+                    variants.add(lastBw to resolveUrl(base, line))
+                    lastBw = null
+                }
             }
-        }
-        if (variants.isNotEmpty()) {
-            val best = variants.maxByOrNull { it.first }!!.second
-            return downloadM3u8ToFile(id, best, finalFile, partFile, metaFile)
+            if (variants.isNotEmpty()) {
+                val best = variants.maxByOrNull { it.first }!!.second
+                return downloadM3u8ToFile(id, best, finalFile)
+            }
         }
 
         val segments = mutableListOf<String>()
@@ -311,32 +317,43 @@ object DownloadManager {
         }
         if (segments.isEmpty()) error("m3u8 无分片")
 
+        // fMP4 (init.mp4 / .m4s segments) -> save as .mp4
+        val isFmp4 = initSegmentUrl != null || segments.any { it.substringBefore('?').lowercase().let { u -> u.endsWith(".m4s") || u.endsWith(".mp4") || u.endsWith(".m4a") } }
+        val targetFile = if (isFmp4 && targetFile.extension.lowercase() == "ts") {
+            File(targetFile.parentFile, targetFile.nameWithoutExtension + ".mp4")
+        } else targetFile
+        val targetPart = File(targetFile.absolutePath + ".part")
+        val targetMeta = File(targetFile.absolutePath + ".m3u8meta")
+
         // resume support: count already merged segments from meta
         var startIndex = 0
-        if (partFile.exists() && metaFile.exists()) {
-            val doneCount = runCatching { metaFile.readText().trim().toInt() }.getOrDefault(0)
+        if (targetPart.exists() && targetMeta.exists()) {
+            val doneCount = runCatching { targetMeta.readText().trim().toInt() }.getOrDefault(0)
             if (doneCount > 0 && doneCount < segments.size) startIndex = doneCount
             else if (doneCount >= segments.size) startIndex = 0
         }
-        if (startIndex == 0 && partFile.exists()) partFile.delete()
+        if (startIndex == 0 && targetPart.exists()) targetPart.delete()
 
         // prefetch key
         fun keyBytes(key: HlsKey?): ByteArray? {
             if (key == null || key.method == "NONE") return null
             return keyCache.getOrPut(key.uri) {
-                fetchBytesWithRetry(key.uri)
+                when {
+                    key.uri.startsWith("data:") -> decodeDataUri(key.uri)
+                    else -> fetchBytesWithRetry(key.uri)
+                }
             }
         }
 
         // Write init segment if present
         if (startIndex == 0 && initSegmentUrl != null) {
-            FileOutputStream(partFile, false).use { out ->
+            FileOutputStream(targetPart, false).use { out ->
                 val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
                 out.write(initBytes)
             }
         }
 
-        FileOutputStream(partFile, startIndex > 0).use { out ->
+        FileOutputStream(targetPart, startIndex > 0).use { out ->
             // If resuming, we cannot precisely know offset for IV; we re-download from start for encrypted streams
             val resumeIndex = if (currentKey != null && currentKey!!.method != "NONE" && startIndex > 0) 0 else startIndex
             if (resumeIndex == 0 && startIndex > 0) {
@@ -346,7 +363,7 @@ object DownloadManager {
                 // encrypted resume unsafe: restart
                 0
             } else startIndex
-            if (from == 0 && partFile.exists() && initSegmentUrl == null) {
+            if (from == 0 && targetPart.exists() && initSegmentUrl == null) {
                 // truncate by reopening not possible here; handled above
             }
 
@@ -356,7 +373,7 @@ object DownloadManager {
             if (actualFrom == 0) {
                 // restart file for encrypted or fresh start
                 out.close()
-                FileOutputStream(partFile, false).use { out2 ->
+                FileOutputStream(targetPart, false).use { out2 ->
                     if (initSegmentUrl != null) {
                         val initBytes = fetchBytesWithRetry(initSegmentUrl, rangeHeader = initRange?.let { toRangeHeader(it, 0L) })
                         out2.write(initBytes)
@@ -384,22 +401,26 @@ object DownloadManager {
                                 if (curKey != null && curKey.method != "NONE") {
                                     val k = keyBytes(curKey) ?: error("下载密钥失败")
                                     val iv = curKey.iv ?: sequenceIv(mediaSeq + segIndex)
-                                    bytes = decryptAes128(bytes, k, iv)
+                                    bytes = when (curKey.method) {
+                                        "AES-128" -> decryptAes128(bytes, k, iv)
+                                        "SAMPLE-AES" -> decryptSampleAes(bytes, k, iv)
+                                        else -> error("不支持的加密方式: ${curKey.method}")
+                                    }
                                 }
                                 out2.write(bytes)
                                 segIndex++
-                                metaFile.writeText(segIndex.toString())
+                                targetMeta.writeText(segIndex.toString())
                                 val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
-                                update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = finalFile.absolutePath, total = segInfos.size, done = segIndex)
+                                update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = targetFile.absolutePath, total = segInfos.size, done = segIndex)
                                 curRange = null
                             }
                         }
                     }
                 }
-                metaFile.delete()
-                if (finalFile.exists()) finalFile.delete()
-                partFile.renameTo(finalFile)
-                update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = segInfos.size, done = segInfos.size)
+                targetMeta.delete()
+                if (targetFile.exists()) targetFile.delete()
+                targetPart.renameTo(targetFile)
+                update(id, progress = 100, status = "已完成", filePath = targetFile.absolutePath, total = segInfos.size, done = segInfos.size)
                 return
             }
 
@@ -425,19 +446,19 @@ object DownloadManager {
                         }
                         out.write(bytes)
                         segIndex++
-                        metaFile.writeText(segIndex.toString())
+                        targetMeta.writeText(segIndex.toString())
                         val p = ((segIndex * 100) / segInfos.size.coerceAtLeast(1)).coerceIn(0, 99)
-                        update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = finalFile.absolutePath, total = segInfos.size, done = segIndex)
+                        update(id, progress = p, status = "下载中 ${segIndex}/${segInfos.size}", filePath = targetFile.absolutePath, total = segInfos.size, done = segIndex)
                         curRange = null
                     }
                 }
             }
         }
-        metaFile.delete()
-        if (finalFile.exists()) finalFile.delete()
-        partFile.renameTo(finalFile)
+        targetMeta.delete()
+        if (targetFile.exists()) targetFile.delete()
+        targetPart.renameTo(targetFile)
         val total = buildSegmentInfos(lines, base).size
-        update(id, progress = 100, status = "已完成", filePath = finalFile.absolutePath, total = total, done = total)
+        update(id, progress = 100, status = "已完成", filePath = targetFile.absolutePath, total = total, done = total)
     }
 
     private data class HlsKey(val method: String, val uri: String, val iv: ByteArray?)
@@ -462,9 +483,12 @@ object DownloadManager {
     }
 
     private fun parseHlsKey(line: String, base: String): HlsKey? {
-        val method = Regex("METHOD=([^,]+)").find(line)?.groupValues?.getOrNull(1)?.trim()?.uppercase() ?: return null
+        val method = Regex("METHOD=([^,\\s]+)").find(line)?.groupValues?.getOrNull(1)?.trim()?.uppercase() ?: return null
         if (method == "NONE") return HlsKey("NONE", "", null)
-        val uriRaw = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1) ?: return null
+        val uriRaw = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1)
+            ?: Regex("URI='([^']+)'").find(line)?.groupValues?.getOrNull(1)
+            ?: Regex("URI=([^,\\s]+)").find(line)?.groupValues?.getOrNull(1)
+            ?: return null
         val ivRaw = Regex("IV=0x([0-9a-fA-F]+)").find(line)?.groupValues?.getOrNull(1)
             ?: Regex("IV=([0-9]+)").find(line)?.groupValues?.getOrNull(1)
         val iv = when {
@@ -472,7 +496,8 @@ object DownloadManager {
             Regex("^[0-9a-fA-F]+$").matches(ivRaw) && ivRaw.length >= 16 -> hexToBytes(ivRaw)
             else -> sequenceIv(ivRaw.toLongOrNull() ?: 0L)
         }
-        return HlsKey(method, resolveUrl(base, uriRaw), iv)
+        val uri = if (uriRaw.startsWith("data:")) uriRaw else resolveUrl(base, uriRaw)
+        return HlsKey(method, uri, iv)
     }
 
     private fun hexToBytes(hex: String): ByteArray {
@@ -501,15 +526,55 @@ object DownloadManager {
     }
 
     private fun decryptAes128(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
-        val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS7Padding")
-        try {
+        // Some streams use whole-segment CBC without standard padding; try common modes.
+        return runCatching {
+            val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS7Padding")
             cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
-            return cipher.doFinal(data)
-        } catch (e: Throwable) {
-            // fallback to NoPadding / PKCS5Padding
-            val cipher2 = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
-            cipher2.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
-            return cipher2.doFinal(data)
+            cipher.doFinal(data)
+        }.getOrElse {
+            runCatching {
+                val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
+                cipher.doFinal(data)
+            }.getOrElse {
+                val cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding")
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
+                val dec = cipher.doFinal(data)
+                // remove PKCS7 padding manually if present
+                unpadPkcs7(dec)
+            }
+        }
+    }
+
+    private fun decryptSampleAes(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        // Best-effort: some providers label SAMPLE-AES but use full-segment AES-128 CBC.
+        return runCatching { decryptAes128(data, key, iv) }.getOrElse {
+            // For TS SAMPLE-AES the encryption is packet-level; full support needs TS parsing.
+            // Fallback: try no-op decryption impossible, so report clearly.
+            error("SAMPLE-AES 分片加密暂不支持该源（需要TS采样级解密）: ${it.message}")
+        }
+    }
+
+    private fun unpadPkcs7(data: ByteArray): ByteArray {
+        if (data.isEmpty()) return data
+        val pad = data.last().toInt() and 0xFF
+        if (pad in 1..16 && data.size >= pad) {
+            val ok = data.takeLast(pad).all { (it.toInt() and 0xFF) == pad }
+            if (ok) return data.copyOfRange(0, data.size - pad)
+        }
+        return data
+    }
+
+    private fun decodeDataUri(uri: String): ByteArray {
+        // data:...;base64,xxxx or data:text/plain,xxxx
+        val comma = uri.indexOf(',')
+        if (comma < 0) error("无效 data URI key")
+        val meta = uri.substring(5, comma)
+        val payload = uri.substring(comma + 1)
+        return if (meta.contains(";base64", ignoreCase = true)) {
+            android.util.Base64.decode(payload, android.util.Base64.DEFAULT)
+        } else {
+            java.net.URLDecoder.decode(payload, "UTF-8").toByteArray()
         }
     }
 
