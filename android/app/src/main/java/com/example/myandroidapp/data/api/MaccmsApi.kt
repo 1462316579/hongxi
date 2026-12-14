@@ -47,6 +47,9 @@ interface MaccmsApi {
         @Query("lang") lang: String = "",
     ): DramaListResponse
 
+    @GET("v1/module_config")
+    suspend fun getModuleConfig(): JsonObject
+
     @GET("v1/parse")
     suspend fun parsePlayUrl(
         @Query("url") url: String,

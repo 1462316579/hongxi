@@ -62,6 +62,7 @@ fun HomeScreen(
     var noticeText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var liveEnabled by remember { mutableStateOf(false) }
 
     fun parseList(obj: com.google.gson.JsonObject): List<VideoItem> {
         val arr = when {
@@ -86,6 +87,26 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         runCatching { api.getTypes() }.onSuccess { categories = it.data.orEmpty().filter { c -> c.typeId > 0 } }
+        launch {
+            runCatching { api.getModuleConfig() }.onSuccess { obj ->
+                val source = when {
+                    obj.has("modules") && obj.get("modules").isJsonObject -> obj.getAsJsonObject("modules")
+                    obj.has("data") && obj.get("data").isJsonObject -> {
+                        val d = obj.getAsJsonObject("data")
+                        if (d.has("modules") && d.get("modules").isJsonObject) d.getAsJsonObject("modules") else d
+                    }
+                    else -> obj
+                }
+                val v = source.get("live")
+                liveEnabled = when {
+                    v == null || v.isJsonNull -> false
+                    v.isJsonPrimitive && v.asJsonPrimitive.isBoolean -> v.asBoolean
+                    v.isJsonPrimitive && v.asJsonPrimitive.isNumber -> v.asInt != 0
+                    v.isJsonPrimitive -> v.asString.equals("true", true) || v.asString == "1"
+                    else -> false
+                }
+            }
+        }
         launch {
             runCatching { ApiClient.api.getNotices(page = 1, limit = 1) }.onSuccess { res ->
                 val list = when {
@@ -182,7 +203,7 @@ fun HomeScreen(
                 }
 
                 Spacer(Modifier.width(12.dp))
-                if (showLive) {
+                if (liveEnabled) {
                     Box(modifier = Modifier.size(34.dp).clickable { onOpenLive() }, contentAlignment = Alignment.Center) {
                         AppIcon("live_tv_rounded", contentDescription = "直播", tint = MaterialTheme.colorScheme.onSurface, size = 26.sp)
                     }
