@@ -153,7 +153,8 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
         loadingChapter = true
         chapterText = ""
         chapterProgress = 0f
-        ReadingStore.saveProgress(context, progressKey, index, 0)
+        val keepOffset = if (ReadingStore.getChapterIndex(context, progressKey) == index) ReadingStore.getOffset(context, progressKey) else 0
+        ReadingStore.saveProgress(context, progressKey, index, keepOffset)
         scope.launch {
             interactionRepo.reportHistory(vodId = artId, name = title, pic = "", mid = 2, episodeIndex = index, progress = 0, context = context)
             val cacheId = ch.id.takeIf { it > 0 } ?: index
@@ -341,9 +342,14 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                                         val text = pageList.getOrNull(index).orEmpty()
                                                         drawWrappedText(canvas, text, padH, y, maxW, pnt, lineH)
                                                     }
-                                                    override fun onPageChanged(index: Int) { /* no-op */ }
+                                                    override fun onPageChanged(index: Int) {
+                                                        ReadingStore.saveProgress(context, progressKey, chapterIndex, index)
+                                                    }
                                                 }
-                                                view.setPage(0, notify = false)
+                                                val restorePage = if (ReadingStore.getChapterIndex(context, progressKey) == chapterIndex) {
+                                                    ReadingStore.getOffset(context, progressKey).coerceIn(0, (pageList.size - 1).coerceAtLeast(0))
+                                                } else 0
+                                                view.setPage(restorePage, notify = false)
                                             }
                                         }
                                     )
