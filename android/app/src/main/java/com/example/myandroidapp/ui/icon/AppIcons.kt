@@ -28,7 +28,8 @@ fun AppIcon(
 }
 
 fun appIconVector(name: String): ImageVector {
-    return when (name) {
+    val n = name.trim()
+    return when (n) {
         // === maccms10-app (Lucide) mapping ===
         "tv_rounded", "live_tv_rounded" -> Lucide.Tv
         "radio_rounded" -> Lucide.Radio
@@ -91,10 +92,10 @@ fun appIconVector(name: String): ImageVector {
         "home_rounded" -> Lucide.House
         "add_rounded" -> Lucide.Plus
         "check_rounded" -> Lucide.Check
-        "delete_outline_rounded", "delete_rounded" -> Lucide.Trash2
+        "delete_outline_rounded", "delete_rounded", "delete_outline", "delete" -> Lucide.Trash2
         "edit_rounded" -> Lucide.Pencil
         "info_outline_rounded" -> Lucide.Info
-        "calendar_today_rounded", "calendar_month_rounded" -> Lucide.Calendar
+        "calendar_today_rounded", "calendar_month_rounded", "calendar_today_outlined", "calendar_month" -> Lucide.Calendar
         "photo_camera_outlined", "camera_alt_rounded" -> Lucide.Camera
         "image_rounded", "photo_rounded" -> Lucide.Image
         "visibility_rounded" -> Lucide.Eye
@@ -104,6 +105,13 @@ fun appIconVector(name: String): ImageVector {
         "chat_bubble_outline_rounded", "chat_rounded" -> Lucide.MessageCircle
         "forum_rounded" -> Lucide.MessageSquare
         "workspace_premium_outlined", "workspace_premium_rounded" -> Lucide.Crown
+        "stars_rounded" -> Lucide.Star
+        "theaters_rounded" -> Lucide.Clapperboard
+        "photo_library_outlined", "photo_library_rounded" -> Lucide.Image
+        "people_alt_rounded", "group_outlined" -> Lucide.Users
+        "confirmation_number", "confirmation_number_outlined", "confirmation_number_rounded" -> Lucide.Tag
+        "close" -> Lucide.X
+        "play_circle_outline", "play_circle_outline_rounded" -> Lucide.CirclePlay
         "security_rounded", "shield_rounded" -> Lucide.Shield
         "phone_android_rounded", "smartphone_rounded" -> Lucide.Smartphone
         "grid_view_rounded" -> Lucide.LayoutGrid
@@ -184,6 +192,62 @@ fun appIconVector(name: String): ImageVector {
         "notifications_active_rounded" -> Lucide.Bell
         "notifications_off_rounded" -> Lucide.BellOff
 
-        else -> Lucide.Circle
+        else -> when {
+            n.contains("play_arrow") || n.contains("play_circle") || n == "play" -> Lucide.Play
+            n.contains("pause") -> Lucide.Pause
+            n.contains("arrow_back") || n.contains("chevron_left") || n.contains("navigate_before") -> Lucide.ChevronLeft
+            n.contains("chevron_right") || n.contains("navigate_next") || n.contains("arrow_forward") -> Lucide.ChevronRight
+            n.contains("search") -> Lucide.Search
+            n.contains("close") || n.contains("clear") -> Lucide.X
+            n.contains("delete") || n.contains("trash") -> Lucide.Trash2
+            n.contains("share") -> Lucide.Share2
+            n.contains("settings") -> Lucide.Settings
+            n.contains("download") -> Lucide.Download
+            n.contains("refresh") -> Lucide.RotateCw
+            n.contains("favorite") || n.contains("heart") -> Lucide.Heart
+            n.contains("star") -> Lucide.Star
+            n.contains("person") || n.contains("account") -> Lucide.User
+            n.contains("people") || n.contains("group") -> Lucide.Users
+            n.contains("lock_open") || n.contains("unlock") -> Lucide.LockOpen
+            n.contains("lock") -> Lucide.Lock
+            n.contains("calendar") || n.contains("schedule") -> Lucide.Calendar
+            n.contains("chat") || n.contains("comment") || n.contains("forum") -> Lucide.MessageCircle
+            n.contains("notification") || n.contains("bell") -> Lucide.Bell
+            n.contains("home") -> Lucide.House
+            n.contains("add") -> Lucide.Plus
+            n.contains("check") -> Lucide.Check
+            n.contains("edit") || n.contains("create") -> Lucide.Pencil
+            n.contains("info") -> Lucide.Info
+            n.contains("movie") || n.contains("theaters") || n.contains("slideshow") -> Lucide.Clapperboard
+            n.contains("tv") || n.contains("live") -> Lucide.Tv
+            n.contains("book") || n.contains("menu_book") || n.contains("import_contacts") -> Lucide.BookOpen
+            n.contains("photo") || n.contains("image") -> Lucide.Image
+            n.contains("camera") -> Lucide.Camera
+            n.contains("phone") || n.contains("smartphone") -> Lucide.Smartphone
+            n.contains("more_vert") || n.contains("more_horiz") -> Lucide.Ellipsis
+            n.contains("visibility_off") -> Lucide.EyeOff
+            n.contains("visibility") -> Lucide.Eye
+            n.contains("send") -> Lucide.Send
+            n.contains("thumb_up") || n.contains("like") -> Lucide.ThumbsUp
+            n.contains("history") -> Lucide.History
+            n.contains("fullscreen_exit") -> Lucide.Minimize
+            n.contains("fullscreen") -> Lucide.Maximize
+            n.contains("volume") -> Lucide.Volume2
+            n.contains("skip_next") -> Lucide.SkipForward
+            n.contains("skip_previous") -> Lucide.SkipBack
+            n.contains("subtitles") -> Lucide.MessageSquareMore
+            n.contains("tune") || n.contains("filter") || n.contains("sort") -> Lucide.SlidersHorizontal
+            n.contains("swap") -> Lucide.ArrowLeftRight
+            n.contains("qr") || n.contains("scan") -> Lucide.ScanLine
+            n.contains("dark_mode") || n.contains("light_mode") || n.contains("brightness") -> Lucide.Sun
+            n.contains("gift") -> Lucide.Gift
+            n.contains("crown") || n.contains("premium") || n.contains("workspace") -> Lucide.Crown
+            n.contains("copy") -> Lucide.Copy
+            n.contains("logout") -> Lucide.LogOut
+            n.contains("location") -> Lucide.MapPin
+            n.contains("warning") -> Lucide.CircleAlert
+            n.contains("error") -> Lucide.CircleAlert
+            else -> Lucide.Circle
+        }
     }
 }
