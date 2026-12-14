@@ -136,7 +136,7 @@ fun ProfileScreen(
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
     ) {
-        // 顶部操作栏（对齐 Flutter：消息/扫码/主题）
+        // 顶部操作栏（对齐 maccms10-app：消息/扫码/主题）
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.End,
@@ -153,7 +153,7 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF4A4A4A)),
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF4A4A5A)),
                 contentAlignment = Alignment.Center
             ) {
                 val avatar = user?.avatar?.trim().orEmpty()
@@ -167,7 +167,7 @@ fun ProfileScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (loggedIn) user?.displayName.orEmpty().ifBlank { "用户" } else "登录",
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -176,58 +176,48 @@ fun ProfileScreen(
                     val group = user?.groupName?.ifBlank { "普通用户" } ?: "普通用户"
                     "$group · ID ${user?.id ?: 0}"
                 } else "登录后可同步历史、收藏、消息等"
-                Text(
-                    text = sub,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(text = sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { if (loggedIn) onEditProfile() else onLogin() }) {
-                AppIcon("chevron_right_rounded", contentDescription = "进入", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            AppIcon("chevron_right_rounded", contentDescription = "进入", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        // 账户资产卡
+        // 积分与会员卡片
         Card(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("积分 ${user?.points ?: 0}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("积分 ${user?.points ?: 0}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                     Spacer(Modifier.height(4.dp))
                     Row(modifier = Modifier.clickable(onClick = onMember), verticalAlignment = Alignment.CenterVertically) {
-                        val vipText = if (!loggedIn) "未登录"
+                        val vipText = if (!loggedIn) "未开通 VIP"
                         else if (user?.isVip == true) {
                             val t = (user.vipEndTime * 1000L)
                             val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(t))
                             "VIP 至 $d"
                         } else "未开通 VIP"
-                        Text(vipText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AppIcon("chevron_right_rounded", contentDescription = null, size = 16.sp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(vipText, fontSize = 12.sp, color = Color(0xFF6B7280))
+                        AppIcon("chevron_right_rounded", contentDescription = null, size = 16.sp, tint = Color(0xFF9CA3AF))
                     }
                 }
-                Surface(
-                    onClick = onMember,
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFDCEBFF)
-                ) {
-                    Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon("workspace_premium_outlined", contentDescription = null, size = 18.sp, tint = Color(0xFF2F7DF6))
+                Surface(onClick = onMember, shape = RoundedCornerShape(20.dp), color = Color(0xFF2F7DF6)) {
+                    Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon("workspace_premium_outlined", contentDescription = null, size = 18.sp, tint = Color.White)
                         Spacer(Modifier.width(4.dp))
-                        Text("会员中心", fontSize = 14.sp, color = Color(0xFF2F7DF6), fontWeight = FontWeight.Medium)
+                        Text("会员中心", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Medium)
                     }
                 }
             }
         }
 
-        // 赞助卡片（对齐 Flutter）
+        // 赞助横幅
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .height(56.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xFFFA8BFF), Color(0xFF2BD2FF), Color(0xFF2BFF88))))
@@ -256,8 +246,29 @@ fun ProfileScreen(
             }
         }
 
+        // 观看历史（对齐 maccms10-app：在快捷功能上方，三列预览）
+        Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("观看历史", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827), modifier = Modifier.weight(1f).clickable(onClick = onHistory))
+            IconButton(onClick = onHistory) { AppIcon("chevron_right_rounded", contentDescription = "更多", tint = Color(0xFF9CA3AF)) }
+        }
+        if (history.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = Alignment.Center) {
+                Text("暂无历史记录", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            val preview = history.take(3)
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                preview.forEach { item ->
+                    ProfileHistoryCard(item = item, onClick = { onOpenHistoryItem(item) }, modifier = Modifier.weight(1f))
+                }
+                repeat((3 - preview.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
         // 快捷功能（5个）
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             val actions = listOf(
                 Triple("favorite_rounded", "喜欢") { if (loggedIn) onLikes() else onLogin() },
                 Triple("favorite_border", "收藏") { if (loggedIn) onFavorites() else onLogin() },
@@ -268,8 +279,8 @@ fun ProfileScreen(
             actions.forEach { (icon, label, action) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).clickable { action() }) {
                     AppIcon(icon, contentDescription = label, size = 30.sp, tint = Color(0xFF2F7DF6))
-                    Spacer(Modifier.height(6.dp))
-                    Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(8.dp))
+                    Text(label, fontSize = 13.sp, color = Color(0xFF111827))
                 }
             }
         }
@@ -304,47 +315,48 @@ fun ProfileScreen(
             }
         }
 
-        // 观看历史（对齐 Flutter）
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("观看历史", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f).clickable(onClick = onHistory))
-            IconButton(onClick = onHistory) { AppIcon("chevron_right_rounded", contentDescription = "更多", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        if (history.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = Alignment.Center) {
-                Text("暂无历史记录", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(118.dp)) {
-                items(history.take(20), key = { "${it.mid}-${it.vodId}-${it.episodeIndex}" }) { item ->
-                    ProfileHistoryCard(item = item, onClick = { onOpenHistoryItem(item) })
-                }
-            }
-        }
+        Spacer(Modifier.height(40.dp))
+    }
 
-        Spacer(Modifier.height(20.dp))
+    if (showSponsorInfo) {
+        AlertDialog(
+            onDismissRequest = { showSponsorInfo = false },
+            confirmButton = { TextButton(onClick = { showSponsorInfo = false }) { Text("知道了") } },
+            title = { Text("支持我们") },
+            text = { Text("当前未配置可用的激励广告，暂时无法通过广告赞助。你仍可通过会员中心支持平台运营。") }
+        )
+    }
+    sponsorMsg?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { sponsorMsg = null },
+            confirmButton = { TextButton(onClick = { sponsorMsg = null }) { Text("好的") } },
+            title = { Text("提示") },
+            text = { Text(msg) }
+        )
     }
 }
-
 @Composable
-private fun ProfileHistoryCard(item: LocalHistoryItem, onClick: () -> Unit) {
+private fun ProfileHistoryCard(item: LocalHistoryItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val typeLabel = when (item.mid) { 13 -> "短剧"; 2 -> "小说"; 12 -> "漫画"; else -> "剧集" }
-    val progress = if (item.mid == 2 || item.mid == 12) "已读第${item.episodeIndex + 1}章" else "第${item.episodeIndex + 1}集"
-    Column(modifier = Modifier.width(108.dp).padding(end = 8.dp).clickable(onClick = onClick)) {
-        Box(modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    val progress = if (item.mid == 2 || item.mid == 12) "已读第${item.episodeIndex + 1}章" else "已看第${item.episodeIndex + 1}集"
+    val sub = if (item.mid == 2 || item.mid == 12) "第${item.episodeIndex + 1}章" else "第${item.episodeIndex + 1}集"
+    Column(modifier = modifier.clickable(onClick = onClick)) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             val cover = ApiClient.resolveUrl(item.pic)
             if (cover.isNotBlank()) {
                 AsyncImage(model = cover, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Box(
-                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp)
-            ) { Text(typeLabel, fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.SemiBold) }
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+            ) { Text(typeLabel, fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Medium) }
             Box(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))).padding(start = 4.dp, end = 4.dp, bottom = 3.dp, top = 10.dp)
-            ) { Text(progress, fontSize = 9.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))).padding(start = 6.dp, end = 6.dp, bottom = 6.dp, top = 16.dp)
+            ) { Text(progress, fontSize = 10.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(item.name.ifBlank { "未命名" }, fontSize = 13.sp, color = Color(0xFF111827), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
-        Text(item.name.ifBlank { "未命名" }, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("第${item.episodeIndex + 1}${if (item.mid == 2 || item.mid == 12) "章" else "集"}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(sub, fontSize = 11.sp, color = Color(0xFF9CA3AF), maxLines = 1)
     }
 }
 
