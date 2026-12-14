@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity() {
                         composable("novel") {
                             NovelScreen(onOpenDetail = { id, name, _ ->
                                 navController.navigate("novel/read/$id?title=${Uri.encode(name)}&chapter=0")
-                            })
+                            }, onOpenSearch = { navController.navigate("search") })
                         }
                         composable(
                             route = "novel/read/{id}?title={title}&chapter={chapter}",
@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                         composable("comic") {
                             ComicScreen(onOpenDetail = { id, name, _ ->
                                 navController.navigate("comic/read/$id?title=${Uri.encode(name)}&chapter=0")
-                            })
+                            }, onOpenSearch = { navController.navigate("search") })
                         }
                         composable(
                             route = "comic/read/{id}?title={title}&chapter={chapter}",
