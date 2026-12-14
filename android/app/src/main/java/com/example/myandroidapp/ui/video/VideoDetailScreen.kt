@@ -315,14 +315,19 @@ fun VideoDetailScreen(
                             kotlinx.coroutines.delay(500)
                         }
                     }
+                    LaunchedEffect(showPlayerControls, playing) {
+                        if (showPlayerControls && playing) {
+                            kotlinx.coroutines.delay(3000)
+                            if (playing) showPlayerControls = false
+                        }
+                    }
                     Box(
                         modifier
                             .background(Color.Black)
                             .pointerInput(isLocked, playerDur) {
                                 detectTapGestures(onTap = {
                                     if (isLocked) return@detectTapGestures
-                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                    showPlayerControls = true
+                                    showPlayerControls = !showPlayerControls
                                 })
                             }
                             .pointerInput(isLocked, playerDur) {
@@ -448,16 +453,26 @@ fun VideoDetailScreen(
                                     modifier = Modifier.padding(end = 16.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).clickable { isLocked = false }.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
-                        } else if (!showPlayerControls && playError == null && !buffering) {
-                            val dur = playerDur.coerceAtLeast(0L)
-                            val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
-                            LinearProgressIndicator(
-                                progress = { if (dur > 0) pos.toFloat() / dur.toFloat() else 0f },
-                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
-                                color = Color(0xFF2FA36B),
-                                trackColor = Color.White.copy(alpha = 0.18f),
-                            )
-                        } else if (showPlayerControls) {
+                        } else {
+                            if (!showPlayerControls && playError == null && !buffering) {
+                                val dur = playerDur.coerceAtLeast(0L)
+                                val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
+                                LinearProgressIndicator(
+                                    progress = { if (dur > 0) pos.toFloat() / dur.toFloat() else 0f },
+                                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
+                                    color = Color(0xFF2FA36B),
+                                    trackColor = Color.White.copy(alpha = 0.18f),
+                                )
+                            }
+                            if (!playing && !buffering && playError == null) {
+                                IconButton(
+                                    onClick = { exoPlayer.play(); showPlayerControls = true },
+                                    modifier = Modifier.align(Alignment.Center).size(56.dp).background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
+                                ) {
+                                    AppIcon("play_arrow_rounded", contentDescription = "播放", tint = Color.White, size = 34.sp)
+                                }
+                            }
+                            if (showPlayerControls) {
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
                             // 顶部渐变 + 返回/分享
                             Box(
@@ -527,6 +542,7 @@ fun VideoDetailScreen(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
