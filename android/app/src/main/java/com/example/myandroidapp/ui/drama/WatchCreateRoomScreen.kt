@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
 fun WatchCreateRoomScreen(
     initialVodId: Int = 0,
     initialVodName: String = "",
+    initialPlayUrl: String = "",
+    initialEpisodeIndex: Int = 0,
     onBack: () -> Unit,
     onRoomCreated: (roomId: Int, roomName: String, wsUrl: String, password: String, vodId: Int, vodName: String, playUrl: String, episodeIndex: Int) -> Unit,
 ) {
@@ -89,6 +91,8 @@ fun WatchCreateRoomScreen(
                     vodId = vodId,
                     vodName = selectedVodName,
                     userName = defaultUserName,
+                    playUrl = initialPlayUrl,
+                    episodeIndex = initialEpisodeIndex,
                     password = pwd,
                 )
             }.onSuccess { res ->
@@ -106,8 +110,8 @@ fun WatchCreateRoomScreen(
                     pwd,
                     room.int("vod_id").takeIf { it > 0 } ?: vodId,
                     room.str("vod_name").ifBlank { selectedVodName },
-                    res.str("play_url"),
-                    room.int("episode_index"),
+                    res.str("play_url").ifBlank { initialPlayUrl },
+                    room.int("episode_index").let { if (it > 0) it else initialEpisodeIndex },
                 )
             }.onFailure {
                 busy = false

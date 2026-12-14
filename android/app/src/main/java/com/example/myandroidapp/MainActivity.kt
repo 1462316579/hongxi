@@ -233,17 +233,23 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable(
-                            route = "watchTogether/create?vodId={vodId}&vodName={vodName}",
+                            route = "watchTogether/create?vodId={vodId}&vodName={vodName}&playUrl={playUrl}&episodeIndex={episodeIndex}",
                             arguments = listOf(
                                 navArgument("vodId") { type = NavType.IntType; defaultValue = 0 },
                                 navArgument("vodName") { type = NavType.StringType; defaultValue = "" },
+                                navArgument("playUrl") { type = NavType.StringType; defaultValue = "" },
+                                navArgument("episodeIndex") { type = NavType.IntType; defaultValue = 0 },
                             )
                         ) { backStackEntry ->
                             val initVodId = backStackEntry.arguments?.getInt("vodId") ?: 0
                             val initVodName = backStackEntry.arguments?.getString("vodName").orEmpty()
+                            val initPlayUrl = backStackEntry.arguments?.getString("playUrl").orEmpty()
+                            val initEpisodeIndex = backStackEntry.arguments?.getInt("episodeIndex") ?: 0
                             WatchCreateRoomScreen(
                                 initialVodId = initVodId,
                                 initialVodName = initVodName,
+                                initialPlayUrl = initPlayUrl,
+                                initialEpisodeIndex = initEpisodeIndex,
                                 onBack = { navController.popBackStack() },
                                 onRoomCreated = { roomId, roomName, _, password, vodId, vodName, playUrl, episodeIndex ->
                                     navController.previousBackStackEntry?.savedStateHandle?.set("room_password", password)
@@ -374,7 +380,7 @@ class MainActivity : ComponentActivity() {
                                 vodId = vodId,
                                 onBack = { navController.popBackStack() },
                                 onOpenComments = { id, mid -> navController.navigate("comments/$id?mid=$mid") },
-                                onWatchTogether = { id, name -> navController.navigate("watchTogether/create?vodId=$id&vodName=${Uri.encode(name)}") },
+                                onWatchTogether = { id, name, playUrl, episodeIndex -> navController.navigate("watchTogether/create?vodId=$id&vodName=${Uri.encode(name)}&playUrl=${Uri.encode(playUrl)}&episodeIndex=$episodeIndex") },
                                 onOpenVideo = { id -> navController.navigate("video/detail/$id") },
                                 onOpenDownloads = { navController.navigate("downloads") }
                             )

@@ -56,7 +56,7 @@ fun VideoDetailScreen(
     vodId: Int,
     onBack: () -> Unit,
     onOpenComments: (Int, Int) -> Unit = { _, _ -> },
-    onWatchTogether: (Int, String) -> Unit = { _, _ -> },
+    onWatchTogether: (Int, String, String, Int) -> Unit = { _, _, _, _ -> },
     onOpenVideo: (Int) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
 ) {
@@ -683,7 +683,7 @@ fun VideoDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 ActionIcon("download_rounded", "下载", onClick = { showDownloadSheet = true }, modifier = Modifier.weight(1f))
-                                ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName) }, modifier = Modifier.weight(1f))
+                                ActionIcon("group_rounded", "建房间", onClick = { onWatchTogether(vodId, detail!!.vodName, resolvedPlayUrl, episodeIndex) }, modifier = Modifier.weight(1f))
                                 ActionIcon("share_rounded", "分享", onClick = {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail!!.vodName}》") }
                                     context.startActivity(Intent.createChooser(shareIntent, "分享"))
