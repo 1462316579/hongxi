@@ -661,8 +661,14 @@ fun VideoDetailScreen(
                                         if (meta.isNotBlank()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Spacer(Modifier.height(8.dp))
+                                    val actorText = detail!!.vodActor
+                                        .replace(",", " / ")
+                                        .replace("，", " / ")
+                                        .replace("、", " / ")
+                                        .replace(Regex("\s*/\s*"), " / ")
+                                        .trim()
                                     val subLine = when {
-                                        detail!!.vodActor.isNotBlank() -> detail!!.vodActor
+                                        actorText.isNotBlank() -> actorText
                                         detail!!.vodContent.isNotBlank() -> detail!!.vodContent.replace(Regex("<[^>]+>"), "").trim()
                                         detail!!.vodYear.isNotBlank() -> detail!!.vodYear
                                         else -> "精彩内容持续更新"
