@@ -155,8 +155,8 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("tv_rounded", contentDescription = "剧集") },
-                                    label = { Text("剧集") },
+                                    icon = { AppIcon("tv_rounded", contentDescription = "视频") },
+                                    label = { Text("视频") },
                                     colors = navColors
                                 )
                                 NavigationBarItem(
