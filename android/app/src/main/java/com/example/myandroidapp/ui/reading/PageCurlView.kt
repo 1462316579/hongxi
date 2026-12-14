@@ -29,10 +29,13 @@ class PageCurlView @JvmOverloads constructor(
 
     var provider: PageProvider? = null
         set(value) {
+            val changed = field !== value
             field = value
-            currentIndex = 0
-            invalidateCache()
-            invalidate()
+            if (changed) {
+                currentIndex = 0
+                invalidateCache()
+                invalidate()
+            }
         }
 
     var currentIndex: Int = 0

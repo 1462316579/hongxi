@@ -302,84 +302,49 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                 Box(Modifier.fillMaxSize()) {
                                     AndroidView(
                                         factory = { ctx ->
-                                            PageCurlView(ctx).apply {
-                                                bgColor = android.graphics.Color.argb((bg.alpha*255).toInt(), (bg.red*255).toInt(), (bg.green*255).toInt(), (bg.blue*255).toInt())
-                                                curlRef.value = this
-                                                val pageList = pages
-                                                val chapterName = current?.name ?: title
-                                                provider = object : PageCurlView.PageProvider {
-                                                    override fun pageCount(): Int = pageList.size.coerceAtLeast(1)
-                                                    override fun drawPage(canvas: Canvas, index: Int, width: Int, height: Int) {
-                                                        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                                                        p.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
-                                                        val padH = (18f * resources.displayMetrics.density)
-                                                        val padV = (24f * resources.displayMetrics.density)
-                                                        var y = padV
-                                                        val maxW = width - padH * 2
-                                                        if (index == 0) {
-                                                            p.textSize = (fontSize + 2f) * resources.displayMetrics.scaledDensity
-                                                            p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                                                            y += p.textSize
-                                                            y = drawWrappedText(canvas, chapterName, padH, y, maxW, p, (p.textSize * 1.35f))
-                                                            y += 16f * resources.displayMetrics.density
-                                                        }
-                                                        p.textSize = fontSize * resources.displayMetrics.scaledDensity
-                                                        p.typeface = Typeface.DEFAULT
-                                                        p.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
-                                                        val lineH = p.textSize * 1.8f
-                                                        y += p.textSize
-                                                        val text = pageList.getOrNull(index).orEmpty()
-                                                        drawWrappedText(canvas, text, padH, y, maxW, p, lineH)
-                                                    }
-                                                    override fun onPageChanged(index: Int) {
-                                                        if (index >= pageList.size - 1 && chapterIndex < chapters.size - 1) {
-                                                            // 到末页继续下一章
-                                                            post { openChapter(chapterIndex + 1) }
-                                                        } else if (index <= 0 && chapterIndex > 0 && false) {
-                                                            post { openChapter(chapterIndex - 1) }
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            PageCurlView(ctx).apply { curlRef.value = this }
                                         },
                                         modifier = Modifier.fillMaxSize(),
                                         update = { view ->
-                                            view.bgColor = android.graphics.Color.argb((bg.alpha*255).toInt(), (bg.red*255).toInt(), (bg.green*255).toInt(), (bg.blue*255).toInt())
                                             val pageList = pages
                                             val chapterName = current?.name ?: title
-                                            view.provider = object : PageCurlView.PageProvider {
-                                                override fun pageCount(): Int = pageList.size.coerceAtLeast(1)
-                                                override fun drawPage(canvas: Canvas, index: Int, width: Int, height: Int) {
-                                                    val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
-                                                    pnt.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
-                                                    val padH = (18f * view.resources.displayMetrics.density)
-                                                    val padV = (24f * view.resources.displayMetrics.density)
-                                                    var y = padV
-                                                    val maxW = width - padH * 2
-                                                    if (index == 0) {
-                                                        pnt.textSize = (fontSize + 2f) * view.resources.displayMetrics.scaledDensity
-                                                        pnt.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                                                        y += pnt.textSize
-                                                        y = drawWrappedText(canvas, chapterName, padH, y, maxW, pnt, (pnt.textSize * 1.35f))
-                                                        y += 16f * view.resources.displayMetrics.density
-                                                    }
-                                                    pnt.textSize = fontSize * view.resources.displayMetrics.scaledDensity
-                                                    pnt.typeface = Typeface.DEFAULT
-                                                    pnt.color = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
-                                                    val lineH = pnt.textSize * 1.8f
-                                                    y += pnt.textSize
-                                                    val text = pageList.getOrNull(index).orEmpty()
-                                                    drawWrappedText(canvas, text, padH, y, maxW, pnt, lineH)
-                                                }
-                                                override fun onPageChanged(index: Int) {
-                                                    // no-op; chapter boundary handled by tap zones / volume
-                                                }
-                                            }
+                                            val bgInt = android.graphics.Color.argb((bg.alpha*255).toInt(), (bg.red*255).toInt(), (bg.green*255).toInt(), (bg.blue*255).toInt())
+                                            val fgInt = android.graphics.Color.argb((fg.alpha*255).toInt(), (fg.red*255).toInt(), (fg.green*255).toInt(), (fg.blue*255).toInt())
+                                            view.bgColor = bgInt
                                             view.onReachEnd = { if (chapterIndex < chapters.size - 1) openChapter(chapterIndex + 1) }
                                             view.onReachStart = { if (chapterIndex > 0) openChapter(chapterIndex - 1) }
                                             view.onCenterTap = { showOverlay = !showOverlay }
-                                            view.invalidateCache()
-                                            view.invalidate()
+                                            val providerKey = "${chapterIndex}_${pageList.size}_${fontSize}_${bgInt}_${fgInt}"
+                                            if (view.tag != providerKey) {
+                                                view.tag = providerKey
+                                                view.provider = object : PageCurlView.PageProvider {
+                                                    override fun pageCount(): Int = pageList.size.coerceAtLeast(1)
+                                                    override fun drawPage(canvas: Canvas, index: Int, width: Int, height: Int) {
+                                                        val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
+                                                        pnt.color = fgInt
+                                                        val padH = (18f * view.resources.displayMetrics.density)
+                                                        val padV = (24f * view.resources.displayMetrics.density)
+                                                        var y = padV
+                                                        val maxW = width - padH * 2
+                                                        if (index == 0) {
+                                                            pnt.textSize = (fontSize + 2f) * view.resources.displayMetrics.scaledDensity
+                                                            pnt.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                                                            y += pnt.textSize
+                                                            y = drawWrappedText(canvas, chapterName, padH, y, maxW, pnt, (pnt.textSize * 1.35f))
+                                                            y += 16f * view.resources.displayMetrics.density
+                                                        }
+                                                        pnt.textSize = fontSize * view.resources.displayMetrics.scaledDensity
+                                                        pnt.typeface = Typeface.DEFAULT
+                                                        pnt.color = fgInt
+                                                        val lineH = pnt.textSize * 1.8f
+                                                        y += pnt.textSize
+                                                        val text = pageList.getOrNull(index).orEmpty()
+                                                        drawWrappedText(canvas, text, padH, y, maxW, pnt, lineH)
+                                                    }
+                                                    override fun onPageChanged(index: Int) { /* no-op */ }
+                                                }
+                                                view.setPage(0, notify = false)
+                                            }
                                         }
                                     )
                                 }
