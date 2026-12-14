@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("notices") { NoticesScreen(onBack = { navController.popBackStack() }) }
-                        composable("changePassword") { ChangePasswordScreen(onBack = { navController.popBackStack() }) }
+                        composable("changePassword") { ChangePasswordScreen(onBack = { navController.popBackStack() }, onForgotPassword = { navController.navigate("resetPassword") }) }
                         composable("resetPassword") { ResetPasswordScreen(onBack = { navController.popBackStack() }) }
                         composable("devices") { DeviceManagementScreen(onBack = { navController.popBackStack() }) }
                         composable("themeSettings") { ThemeSettingsScreen(onBack = { navController.popBackStack() }) }
