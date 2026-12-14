@@ -223,6 +223,39 @@ fun ProfileScreen(
             }
         }
 
+        // 赞助卡片（对齐 Flutter）
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .height(56.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFFFA8BFF), Color(0xFF2BD2FF), Color(0xFF2BFF88))))
+                .padding(horizontal = 18.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Text("支持我们，帮助平台持续运营", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Surface(color = Color.Black, shape = RoundedCornerShape(20.dp), modifier = Modifier.clickable {
+                    val activity = context as? android.app.Activity
+                    if (activity == null) { showSponsorInfo = true; return@clickable }
+                    if (!AdManager.isReady(AdIds.REWARD_TASK)) { showSponsorInfo = true; return@clickable }
+                    runCatching {
+                        AdManager.loadReward(activity, AdIds.REWARD_TASK, object : YFRewardAdListener {
+                            override fun onLoaded() {}
+                            override fun onExposure() {}
+                            override fun onError(p0: AdError?) { sponsorMsg = "广告加载失败：${p0?.code ?: ""}" }
+                            override fun onClose() {}
+                            override fun onClick() {}
+                            override fun onReward(p0: MutableMap<String, Any>?) { sponsorMsg = "感谢赞助支持！" }
+                            override fun onVideoComplete() {}
+                        })
+                    }.onFailure { showSponsorInfo = true }
+                }) {
+                    Text("赞助", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
+                }
+            }
+        }
+
         // 快捷功能（5个）
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             val actions = listOf(
@@ -259,7 +292,7 @@ fun ProfileScreen(
                                 if (icon.startsWith("http")) {
                                     AsyncImage(model = icon, contentDescription = name, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
                                 } else {
-                                    AppIcon("info_outline_rounded", contentDescription = name, size = 28.sp, tint = MaterialTheme.colorScheme.primary)
+                                    AppIcon("info_outline_rounded", contentDescription = name, size = 28.sp, tint = Color(0xFF2F7DF6))
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -271,41 +304,8 @@ fun ProfileScreen(
             }
         }
 
-        // 赞助卡片（对齐 Flutter）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .height(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFFFA8BFF), Color(0xFF2BD2FF), Color(0xFF2BFF88))))
-                .padding(horizontal = 18.dp),
-        ) {
-            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Text("支持我们，帮助平台持续运营", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Surface(color = Color.Black, shape = RoundedCornerShape(20.dp), modifier = Modifier.clickable {
-                    val activity = context as? android.app.Activity
-                    if (activity == null) { showSponsorInfo = true; return@clickable }
-                    if (!AdManager.isReady(AdIds.REWARD_TASK)) { showSponsorInfo = true; return@clickable }
-                    runCatching {
-                        AdManager.loadReward(activity, AdIds.REWARD_TASK, object : YFRewardAdListener {
-                            override fun onLoaded() {}
-                            override fun onExposure() {}
-                            override fun onError(p0: AdError?) { sponsorMsg = "广告加载失败：${p0?.code ?: ""}" }
-                            override fun onClose() {}
-                            override fun onClick() {}
-                            override fun onReward(p0: MutableMap<String, Any>?) { sponsorMsg = "感谢赞助支持！" }
-                            override fun onVideoComplete() {}
-                        })
-                    }.onFailure { showSponsorInfo = true }
-                }) {
-                    Text("赞助", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
-                }
-            }
-        }
-
         // 观看历史（对齐 Flutter）
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 18.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("观看历史", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f).clickable(onClick = onHistory))
             IconButton(onClick = onHistory) { AppIcon("chevron_right_rounded", contentDescription = "更多", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -321,53 +321,7 @@ fun ProfileScreen(
             }
         }
 
-        // 登录后继续观看（保留原有实用功能）
-        if (continueItems.isNotEmpty()) {
-            SectionHeader(title = "继续观看")
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(continueItems, key = { it.vodId }) { item -> ContinueCard(item) { onOpenVideo(item.vodId) } }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-
-        // 更多服务（保留 Android 现有功能入口）
-        SectionHeader(title = "更多服务")
-        ServiceGrid(
-            listOf(
-                ServiceItem("smartphone_rounded", "设备管理") { if (loggedIn) onDevices() else onLogin() },
-                ServiceItem("notifications_none_rounded", "系统公告") { onNotices() },
-                ServiceItem("info_outline_rounded", "关于我们") { onAbout() },
-                ServiceItem("brightness_4_rounded", "主题设置") { onTheme() },
-            )
-        )
-
-        if (loggedIn) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { SessionManager.logout(context) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text("退出登录") }
-        }
-
-        Spacer(Modifier.height(32.dp))
-    }
-
-    if (showSponsorInfo) {
-        AlertDialog(
-            onDismissRequest = { showSponsorInfo = false },
-            title = { Text("赞助") },
-            text = { Text("当前暂未配置激励广告，感谢您的支持。") },
-            confirmButton = { TextButton(onClick = { showSponsorInfo = false }) { Text("知道了") } }
-        )
-    }
-    if (sponsorMsg != null) {
-        AlertDialog(
-            onDismissRequest = { sponsorMsg = null },
-            title = { Text("赞助") },
-            text = { Text(sponsorMsg ?: "") },
-            confirmButton = { TextButton(onClick = { sponsorMsg = null }) { Text("知道了") } }
-        )
+        Spacer(Modifier.height(20.dp))
     }
 }
 
