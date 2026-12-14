@@ -142,9 +142,9 @@ fun ProfileScreen(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onMessages) { AppIcon("notifications_rounded", contentDescription = "消息中心") }
-            IconButton(onClick = onScanTv) { AppIcon("photo_camera_outlined", contentDescription = "扫一扫") }
-            IconButton(onClick = onToggleTheme) { AppIcon("brightness_6_rounded", contentDescription = "切换主题") }
+            IconButton(onClick = onMessages) { AppIcon("notifications_rounded", contentDescription = "消息中心", tint = Color(0xFF666666)) }
+            IconButton(onClick = onScanTv) { AppIcon("photo_camera_outlined", contentDescription = "扫一扫", tint = Color(0xFF666666)) }
+            IconButton(onClick = onToggleTheme) { AppIcon("brightness_6_rounded", contentDescription = "切换主题", tint = Color(0xFF666666)) }
         }
 
         // 用户信息块
@@ -153,14 +153,14 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF4A4A4A)),
                 contentAlignment = Alignment.Center
             ) {
                 val avatar = user?.avatar?.trim().orEmpty()
                 if (avatar.isNotBlank()) {
                     AsyncImage(model = ApiClient.resolveUrl(avatar), contentDescription = "头像", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
-                    AppIcon("person_outline_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 28.sp)
+                    AppIcon("person_outline_rounded", contentDescription = null, tint = Color.White.copy(alpha = 0.9f), size = 28.sp)
                 }
             }
             Spacer(Modifier.width(16.dp))
@@ -190,13 +190,14 @@ fun ProfileScreen(
         // 账户资产卡
         Card(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("积分 ${user?.points ?: 0}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(2.dp))
+                    Text("积分 ${user?.points ?: 0}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(4.dp))
                     Row(modifier = Modifier.clickable(onClick = onMember), verticalAlignment = Alignment.CenterVertically) {
                         val vipText = if (!loggedIn) "未登录"
                         else if (user?.isVip == true) {
@@ -204,18 +205,20 @@ fun ProfileScreen(
                             val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(t))
                             "VIP 至 $d"
                         } else "未开通 VIP"
-                        Text(vipText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AppIcon("chevron_right_rounded", contentDescription = null, size = 14.sp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(vipText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppIcon("chevron_right_rounded", contentDescription = null, size = 16.sp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Button(
+                Surface(
                     onClick = onMember,
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFDCEBFF)
                 ) {
-                    AppIcon("card_giftcard_rounded", contentDescription = null, size = 16.sp)
-                    Spacer(Modifier.width(4.dp))
-                    Text("会员中心")
+                    Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon("workspace_premium_outlined", contentDescription = null, size = 18.sp, tint = Color(0xFF2F7DF6))
+                        Spacer(Modifier.width(4.dp))
+                        Text("会员中心", fontSize = 14.sp, color = Color(0xFF2F7DF6), fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -231,9 +234,9 @@ fun ProfileScreen(
             )
             actions.forEach { (icon, label, action) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).clickable { action() }) {
-                    AppIcon(icon, contentDescription = label, size = 30.sp, tint = MaterialTheme.colorScheme.primary)
+                    AppIcon(icon, contentDescription = label, size = 30.sp, tint = Color(0xFF2F7DF6))
                     Spacer(Modifier.height(6.dp))
-                    Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -280,7 +283,7 @@ fun ProfileScreen(
         ) {
             Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Text("支持我们，帮助平台持续运营", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Surface(color = Color.Black, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable {
+                Surface(color = Color.Black, shape = RoundedCornerShape(20.dp), modifier = Modifier.clickable {
                     val activity = context as? android.app.Activity
                     if (activity == null) { showSponsorInfo = true; return@clickable }
                     if (!AdManager.isReady(AdIds.REWARD_TASK)) { showSponsorInfo = true; return@clickable }
@@ -296,7 +299,7 @@ fun ProfileScreen(
                         })
                     }.onFailure { showSponsorInfo = true }
                 }) {
-                    Text("赞助", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
+                    Text("赞助", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
                 }
             }
         }
