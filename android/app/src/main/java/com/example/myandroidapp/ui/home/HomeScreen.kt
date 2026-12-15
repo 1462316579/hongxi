@@ -63,7 +63,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val user = SessionManager.user
 
-    var categories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+    var categories by remember { mutableStateOf(HomeSectionCache.topCategories) }
     var selectedTypeId by remember { mutableIntStateOf(0) } // 0 = 推荐
     var categoryItems by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var categorySort by remember { mutableStateOf("new") }
@@ -73,14 +73,14 @@ fun HomeScreen(
     var categoryClass by remember { mutableStateOf("") }
     var categoryExtendOptions by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var showCategoryFilterSheet by remember { mutableStateOf(false) }
-    var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
-    var noticeText by remember { mutableStateOf("") }
+    var banners by remember { mutableStateOf(HomeSectionCache.banners) }
+    var noticeText by remember { mutableStateOf(HomeSectionCache.noticeText) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var categoryPage by remember { mutableIntStateOf(1) }
     var categoryHasMore by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var liveEnabled by remember { mutableStateOf(false) }
+    var liveEnabled by remember { mutableStateOf(HomeSectionCache.liveEnabled) }
 
     fun parseList(obj: com.google.gson.JsonObject): List<VideoItem> {
         val arr = when {
@@ -144,9 +144,17 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
+        if (HomeSectionCache.bootstrapped) {
+            categories = HomeSectionCache.topCategories
+            banners = HomeSectionCache.banners
+            noticeText = HomeSectionCache.noticeText
+            liveEnabled = HomeSectionCache.liveEnabled
+            return@LaunchedEffect
+        }
         runCatching { api.getTypes(mid = 1) }.onSuccess { res ->
             val list = res.data.orEmpty().ifEmpty { res.list.orEmpty() }
             categories = list.filter { c -> c.typeId > 0 }
+            HomeSectionCache.topCategories = categories
         }
         launch {
             runCatching { api.getModuleConfig() }.onSuccess { obj ->
@@ -166,6 +174,7 @@ fun HomeScreen(
                     v.isJsonPrimitive -> v.asString.equals("true", true) || v.asString == "1"
                     else -> false
                 }
+                HomeSectionCache.liveEnabled = liveEnabled
             }
         }
         launch {
@@ -180,6 +189,7 @@ fun HomeScreen(
                 val title = first?.get("title")?.asString?.trim().orEmpty()
                 val intro = first?.get("intro")?.asString?.trim().orEmpty()
                 noticeText = title.ifBlank { intro }
+                HomeSectionCache.noticeText = noticeText
             }
         }
         launch {
@@ -209,7 +219,9 @@ fun HomeScreen(
                     if (fallback.isNotEmpty()) banners = fallback
                 }
             }
+            HomeSectionCache.banners = banners
         }
+        HomeSectionCache.bootstrapped = true
     }
 
     LaunchedEffect(selectedTypeId) {
@@ -385,7 +397,11 @@ fun HomeScreen(
                             if (banners.isNotEmpty()) {
                                 val pagerState = rememberPagerState(pageCount = { banners.size })
                                 Box(modifier = Modifier.padding(8.dp)) {
-                                    HorizontalPager(state = pagerState) { page ->
+                                    HorizontalPager(
+                                        state = pagerState,
+                                        beyondViewportPageCount = 0,
+                                        key = { index -> "banner_${banners.getOrNull(index)?.vodId ?: index}_${index}" }
+                                    ) { page ->
                                         val b = banners[page]
                                         Box(
                                             modifier = Modifier
@@ -594,6 +610,11 @@ private data class CategoryCacheEntry(val items: List<VideoItem>, val page: Int,
 private object HomeSectionCache {
     val sections = mutableMapOf<Int, List<VideoItem>>()
     val categories = mutableMapOf<String, CategoryCacheEntry>() // key: typeId|sort
+    var banners: List<VideoItem> = emptyList()
+    var noticeText: String = ""
+    var topCategories: List<CategoryItem> = emptyList()
+    var liveEnabled: Boolean = false
+    var bootstrapped: Boolean = false
 }
 
 @Composable
