@@ -282,12 +282,13 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                         if (loadingChapter) {
                             Box(Modifier.fillMaxSize().clickable { showOverlay = !showOverlay }, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = fg) }
                         } else if (turnMode == TurnMode.Vertical || chapterText.isBlank()) {
+                            val displayText = remember(chapterText) { formatNovelText(chapterText) }
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(scrollState).clickable { showOverlay = !showOverlay }.padding(horizontal = 18.dp, vertical = 24.dp)
                             ) {
                                 Text(current?.name ?: title, fontSize = (fontSize + 2).sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = ((fontSize + 2) * 1.35f).sp)
                                 Spacer(Modifier.height(16.dp))
-                                Text(chapterText, fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
+                                Text(displayText, fontSize = fontSize.sp, lineHeight = (fontSize * 1.8f).sp, color = fg)
                                 Spacer(Modifier.height(56.dp))
                             }
                         } else {
@@ -643,16 +644,48 @@ private fun BottomMenuItem(icon: String, label: String, fg: Color, onClick: () -
     }
 }
 
+private val kinsokuLineStart = "，。！？；：、）》】」』”’…—,.!?;:)]}》〉％%°"
+
+private fun formatNovelText(raw: String, isTitleLine: Boolean = false): String {
+    val lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return ""
+    return lines.mapIndexed { index, line ->
+        val title = isTitleLine && index == 0
+        val isChapterTitle = title || Regex("^第[一二三四五六七八九十百千万零〇0-9]+[章节卷回].*").matches(line)
+        if (isChapterTitle) line
+        else if (line.startsWith("\u3000\u3000")) line
+        else "\u3000\u3000$line"
+    }.joinToString("\n")
+}
+
 private fun drawWrappedText(canvas: android.graphics.Canvas, text: String, x: Float, startY: Float, maxWidth: Float, paint: android.graphics.Paint, lineHeight: Float): Float {
     var y = startY
-    val paragraphs = text.replace("\r\n", "\n").split("\n")
-    for (para in paragraphs) {
-        if (para.isEmpty()) { y += lineHeight * 0.6f; continue }
+    val paragraphs = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for (paraRaw in paragraphs) {
+        val para = paraRaw
+        if (para.isBlank()) { y += lineHeight * 0.6f; continue }
         var i = 0
         while (i < para.length) {
-            val count = paint.breakText(para, i, para.length, true, maxWidth, null)
-            val end = (i + count).coerceAtMost(para.length)
-            if (end <= i) break
+            var count = paint.breakText(para, i, para.length, true, maxWidth, null)
+            if (count <= 0) break
+            var end = (i + count).coerceAtMost(para.length)
+            // 避头尾：行首标点则回退一个字符到上一行（若可能）
+            if (end < para.length) {
+                val nextChar = para[end].toString()
+                if (kinsokuLineStart.contains(nextChar) && end > i + 1) {
+                    end -= 1
+                }
+            }
+            // 避免把开头括号留在行尾（简单处理）
+            if (end < para.length && end > i + 1) {
+                val lastChar = para[end - 1].toString()
+                if ("（【《「『“‘(".contains(lastChar)) {
+                    end -= 1
+                }
+            }
+            if (end <= i) end = (i + count).coerceAtMost(para.length)
             val line = para.substring(i, end)
             canvas.drawText(line, x, y, paint)
             y += lineHeight
@@ -664,12 +697,19 @@ private fun drawWrappedText(canvas: android.graphics.Canvas, text: String, x: Fl
 }
 
 private fun splitNovelPages(text: String, charsPerPage: Int): List<String> {
-    if (text.length <= charsPerPage) return listOf(text)
+    val normalized = formatNovelText(text)
+    if (normalized.length <= charsPerPage) return listOf(normalized)
     val pages = mutableListOf<String>()
     var i = 0
-    while (i < text.length) {
-        val end = (i + charsPerPage).coerceAtMost(text.length)
-        pages.add(text.substring(i, end))
+    while (i < normalized.length) {
+        var end = (i + charsPerPage).coerceAtMost(normalized.length)
+        // 尽量不把行首禁则标点切到下一页开头
+        if (end < normalized.length) {
+            val next = normalized[end].toString()
+            if (kinsokuLineStart.contains(next) && end > i + 1) end -= 1
+        }
+        if (end <= i) end = (i + charsPerPage).coerceAtMost(normalized.length)
+        pages.add(normalized.substring(i, end))
         i = end
     }
     return pages
