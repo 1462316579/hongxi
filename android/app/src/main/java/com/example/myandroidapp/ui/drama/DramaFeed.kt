@@ -1,5 +1,6 @@
 package com.example.myandroidapp.ui.drama
 
+import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.compose.foundation.background
@@ -88,6 +89,7 @@ fun DramaFeedCard(
     var showSettings by remember(item.vodId) { mutableStateOf(false) }
     var speed by remember(item.vodId) { mutableStateOf(1.0f) }
     var isLiked by remember(item.vodId) { mutableStateOf(false) }
+    var isFav by remember(item.vodId) { mutableStateOf(false) }
     var showLikeHeart by remember(item.vodId) { mutableStateOf(false) }
     val interactionRepo = remember { InteractionRepository() }
     val likeScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -122,6 +124,10 @@ fun DramaFeedCard(
                 error = it.message ?: "加载失败"
                 loading = false
             }
+    }
+
+    LaunchedEffect(item.vodId) {
+        isFav = runCatching { interactionRepo.isFavorite(item.vodId, 13) }.getOrDefault(false)
     }
 
     val sources = detail?.playList.orEmpty()
@@ -275,7 +281,7 @@ fun DramaFeedCard(
 
             if (showLikeHeart) {
                 Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
-                    AppIcon("favorite_rounded", contentDescription = "点赞", tint = Color(0xFFFF4D6D), size = 72.sp)
+                    AppIcon("heart", contentDescription = "点赞", tint = Color(0xFFFF4D6D), size = 72.sp)
                 }
             }
             if (!isPlaying && !isBuffering && error == null) {
@@ -378,7 +384,7 @@ fun DramaFeedCard(
         }
 
         if (isResumed) {
-        // 右侧操作列（对齐参考：换源/收藏/评论/点赞/下载/分享）
+        // 右侧操作列（对齐 maccms10-app）
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -386,35 +392,45 @@ fun DramaFeedCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showSettings = true }) {
-                AppIcon("swap_horiz_rounded", contentDescription = "换源", tint = Color.White, size = 30.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                val next = !isLiked
+                isLiked = next
+                likeScope.launch { runCatching { interactionRepo.like(item.vodId, 13) } }
+            }) {
+                AppIcon(if (isLiked) "thumb_up_rounded" else "thumb_up_alt_outlined", contentDescription = "点赞", tint = if (isLiked) Color(0xFFFF6A88) else Color.White, size = 30.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("换源", color = Color.White, fontSize = 11.sp)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
-                AppIcon("star_outline", contentDescription = "收藏", tint = Color.White, size = 30.sp)
-                Spacer(Modifier.height(4.dp))
-                Text("收藏", color = Color.White, fontSize = 11.sp)
+                Text("点赞", color = Color.White, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
                 AppIcon("chat_bubble_outline_rounded", contentDescription = "评论", tint = Color.White, size = 28.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("评论", color = Color.White, fontSize = 11.sp)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
-                AppIcon("favorite_border", contentDescription = "点赞", tint = Color.White, size = 30.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                likeScope.launch {
+                    val ok = runCatching { interactionRepo.toggleFavorite(item.vodId, item.vodName, item.vodPic, 13, isFav) }.getOrDefault(false)
+                    if (ok) isFav = !isFav
+                }
+            }) {
+                AppIcon(if (isFav) "bookmark_rounded" else "bookmark_border_rounded", contentDescription = "收藏", tint = if (isFav) Color(0xFFFFD54F) else Color.White, size = 30.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("点赞", color = Color.White, fontSize = 11.sp)
+                Text(if (isFav) "已收藏" else "收藏", color = Color.White, fontSize = 11.sp)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onOpenDetail(item.vodId) }) {
-                AppIcon("download_rounded", contentDescription = "下载", tint = Color.White, size = 30.sp)
-                Spacer(Modifier.height(4.dp))
-                Text("下载", color = Color.White, fontSize = 11.sp)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "我在看《${item.vodName.ifBlank { "短剧" }}》")
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "分享"))
+            }) {
                 AppIcon("share_rounded", contentDescription = "分享", tint = Color.White, size = 28.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("分享", color = Color.White, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showSettings = true }) {
+                AppIcon("settings_rounded", contentDescription = "倍速", tint = Color.White, size = 28.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("倍速", color = Color.White, fontSize = 11.sp)
             }
         }
 
