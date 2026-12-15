@@ -123,6 +123,9 @@ fun VideoDetailScreen(
     var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var reviewInput by remember { mutableStateOf("") }
     var reviewScore by remember { mutableFloatStateOf(8f) }
+    var showReviewSheet by remember { mutableStateOf(false) }
+    var myReviewScore by remember { mutableFloatStateOf(0f) }
+    var submittingReview by remember { mutableStateOf(false) }
     var avgScore by remember { mutableStateOf("") }
     var recommendItems by remember { mutableStateOf<List<com.example.myandroidapp.data.model.VideoItem>>(emptyList()) }
 
@@ -1100,61 +1103,6 @@ fun VideoDetailScreen(
                                 }
                             }
                         }
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Text("写影评", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("评分", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.width(8.dp))
-                                        repeat(10) { i ->
-                                            val v = i + 1
-                                            val selected = reviewScore.toInt() >= v
-                                            AppIcon(
-                                                "star_rounded",
-                                                contentDescription = "$v",
-                                                tint = if (selected) Color(0xFFFFB300) else Color(0xFFDDDDDD),
-                                                size = 18.sp,
-                                                modifier = Modifier.clickable { reviewScore = v.toFloat() }.padding(2.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("${reviewScore.toInt()}", fontSize = 13.sp, color = Color(0xFFFFB300), fontWeight = FontWeight.Medium)
-                                    }
-                                    Spacer(Modifier.height(10.dp))
-                                    OutlinedTextField(
-                                        value = reviewInput,
-                                        onValueChange = { reviewInput = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        placeholder = { Text("写下你的影评...") },
-                                        minLines = 2,
-                                        maxLines = 4,
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        Button(
-                                            onClick = {
-                                                val text = reviewInput.trim()
-                                                if (text.isBlank()) return@Button
-                                                scope.launch {
-                                                    runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
-                                                        .onSuccess { reviewInput = ""; loadReviews(); loadScoreAverage() }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) { Text("发布影评") }
-                                    }
-                                }
-                            }
-                        }
                         if (reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                         if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评，快来写下第一条吧", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                         items(reviews, key = { "r-${it.hashCode()}-${it.get("review_id")?.toString() ?: it.get("comment_id")?.toString() ?: ""}" }) { r ->
@@ -1181,7 +1129,7 @@ fun VideoDetailScreen(
                     if (tab == 1) {
                         Surface(color = Color.White, shadowElevation = 6.dp) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
+                                modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedTextField(
@@ -1220,7 +1168,7 @@ fun VideoDetailScreen(
                     } else if (tab == 2) {
                         Surface(color = Color.White, shadowElevation = 6.dp) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
+                                modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -1229,7 +1177,7 @@ fun VideoDetailScreen(
                                         .height(44.dp)
                                         .background(Color(0xFFF9FAFB), RoundedCornerShape(22.dp))
                                         .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(22.dp))
-                                        .clickable { /* focus review input in card */ }
+                                        .clickable { showReviewSheet = true }
                                         .padding(horizontal = 16.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
@@ -1237,7 +1185,7 @@ fun VideoDetailScreen(
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Button(
-                                    onClick = { /* scroll to review input / open */ },
+                                    onClick = { showReviewSheet = true },
                                     shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6)),
                                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
@@ -1248,6 +1196,70 @@ fun VideoDetailScreen(
                 }
             }
         }
+        }
+    }
+
+    if (showReviewSheet) {
+        ModalBottomSheet(onDismissRequest = { if (!submittingReview) showReviewSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("发表影评", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { if (!submittingReview) showReviewSheet = false }) {
+                        AppIcon("close_rounded", contentDescription = "关闭", tint = Color(0xFF6B7280), size = 20.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (myReviewScore > 0f) String.format("%.1f 分", myReviewScore) else "轻触星星打分",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    fontSize = 13.sp,
+                    color = Color(0xFF6B7280)
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    for (i in 0 until 5) {
+                        val value = (i + 1) * 2f
+                        val filled = myReviewScore >= value
+                        Box(
+                            modifier = Modifier.size(44.dp).clickable { myReviewScore = value },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppIcon(
+                                "star_rounded",
+                                contentDescription = "${value.toInt()}分",
+                                tint = if (filled) Color(0xFFFFB300) else Color(0xFFDDDDDD),
+                                size = 34.sp
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = {
+                        if (myReviewScore <= 0f || submittingReview) return@Button
+                        submittingReview = true
+                        scope.launch {
+                            runCatching {
+                                api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to myReviewScore.toInt()))
+                            }.onSuccess {
+                                showReviewSheet = false
+                                myReviewScore = 0f
+                                loadReviews()
+                                loadScoreAverage()
+                            }
+                            submittingReview = false
+                        }
+                    },
+                    enabled = myReviewScore > 0f && !submittingReview,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6))
+                ) {
+                    Text(if (submittingReview) "提交中..." else "提交评分", color = Color.White)
+                }
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 
@@ -1726,7 +1738,15 @@ private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: ()
 private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
     val name = r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: "匿名用户"
     val content = r.get("review_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val score = r.get("score")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt ?: (r.get("score")?.takeIf { !it.isJsonNull }?.asString?.toIntOrNull() ?: 0)
+    val scoreRaw = r.get("score")?.takeIf { !it.isJsonNull }
+        ?: r.get("comment_score")?.takeIf { !it.isJsonNull }
+        ?: r.get("review_score")?.takeIf { !it.isJsonNull }
+    val score = when {
+        scoreRaw == null -> 0
+        scoreRaw.isJsonPrimitive && scoreRaw.asJsonPrimitive.isNumber -> scoreRaw.asNumber.toDouble().toInt()
+        scoreRaw.isJsonPrimitive -> scoreRaw.asString.trim().toDoubleOrNull()?.toInt() ?: 0
+        else -> 0
+    }
     val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("create_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
     val likes = r.get("up_count")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val avatar = listOf("user_portrait", "avatar", "user_avatar", "pic").firstNotNullOfOrNull { k ->
@@ -1766,8 +1786,10 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
             }
             if (time.isNotBlank()) Text(time, fontSize = 11.sp, color = Color(0xFF9CA3AF))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
+        if (content.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
+        }
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
