@@ -116,7 +116,7 @@ fun HomeScreen(
         scope.launch {
             if (append) loadingMore = true else { loading = true; error = null }
             runCatching {
-                val res = api.getClassify(typeId = typeId, page = page, limit = 30, sort = sort)
+                val res = api.getClassify(typeId = typeId, page = page, limit = 30)
                 val list = parseList(res)
                 val merged = if (append) (categoryItems + list).distinctBy { it.vodId } else list
                 categoryItems = merged

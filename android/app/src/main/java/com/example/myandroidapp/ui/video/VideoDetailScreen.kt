@@ -912,14 +912,13 @@ fun VideoDetailScreen(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(rec.vodName, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                                     Spacer(Modifier.height(6.dp))
-                                                    val meta = listOf(rec.vodYear, rec.vodArea, rec.typeName).filter { it.isNotBlank() }.joinToString(" / ")
+                                                    val meta = listOf(rec.vodYear, rec.vodArea, rec.vodRemarks).filter { it.isNotBlank() }.joinToString(" / ")
                                                     if (meta.isNotBlank()) {
                                                         Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
-                                                    val sub = rec.vodBlurb.ifBlank { rec.vodActor }.trim()
-                                                    if (sub.isNotBlank()) {
+                                                    if (rec.vodScore.isNotBlank() && rec.vodScore != "0" && rec.vodScore != "0.0") {
                                                         Spacer(Modifier.height(4.dp))
-                                                        Text(sub, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f))
+                                                        Text("评分 ${rec.vodScore}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color(0xFFF59E0B))
                                                     }
                                                 }
                                             }
