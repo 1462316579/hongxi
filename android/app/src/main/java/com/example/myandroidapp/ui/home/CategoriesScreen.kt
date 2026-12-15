@@ -141,7 +141,20 @@ fun CategoriesScreen(
         extendOptions = emptyMap()
         items = emptyList(); page = 1; pages = 1
         val isDrama = type.typeMid == 13
-        fetch(type.typeId, 1, isDrama, true)
+        scope.launch {
+            loading = true; error = null
+            runCatching {
+                if (isDrama) {
+                    val res = api.getDramaList(typeId = type.typeId, page = 1, limit = 18)
+                    res.list to (if (res.pagecount > 0) res.pagecount else 1)
+                } else {
+                    val res = api.getVodExtendList(typeId = type.typeId, mid = 1, page = 1, limit = 18)
+                    res.list to (if (res.pagecount > 0) res.pagecount else 1)
+                }
+            }.onSuccess { (list, pc) ->
+                items = list; page = 1; pages = pc; loading = false; error = null
+            }.onFailure { error = it.message; loading = false }
+        }
         fetchExtends(type.typeId, isDrama)
     }
 

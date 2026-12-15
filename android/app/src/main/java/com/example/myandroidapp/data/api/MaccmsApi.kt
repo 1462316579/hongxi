@@ -47,6 +47,19 @@ interface MaccmsApi {
         @Query("lang") lang: String = "",
     ): DramaListResponse
 
+    @GET("v1/vod_extend_list")
+    suspend fun getVodExtendListRaw(
+        @Query("type_id") typeId: Int,
+        @Query("mid") mid: Int = 1,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("class") className: String = "",
+        @Query("sort") sort: String = "",
+        @Query("area") area: String = "",
+        @Query("year") year: String = "",
+        @Query("lang") lang: String = "",
+    ): JsonObject
+
     @GET("v1/module_config")
     suspend fun getModuleConfig(): JsonObject
 

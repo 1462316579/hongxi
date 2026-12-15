@@ -1153,9 +1153,17 @@ fun VideoDetailScreen(
                                         if (text.isBlank()) return@Button
                                         scope.launch {
                                             runCatching {
-                                                api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
-                                            }.onSuccess {
-                                                commentInput = ""; replyTo = null; replyName = ""; loadComments()
+                                                api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "content" to text, "pid" to (replyTo ?: 0), "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
+                                            }.onSuccess { res ->
+                                                val code = res.get("code")?.takeIf { !it.isJsonNull }?.asInt ?: -1
+                                                val msg = res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                                                if (code == 0 || code == 200 || msg.contains("成功")) {
+                                                    commentInput = ""; replyTo = null; replyName = ""; loadComments()
+                                                } else {
+                                                    android.widget.Toast.makeText(context, msg.ifBlank { "评论失败，请先登录" }, android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }.onFailure {
+                                                android.widget.Toast.makeText(context, "评论失败，请检查网络", android.widget.Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     },
@@ -1699,11 +1707,41 @@ private fun ActionIcon(
     }
 }
 
+private fun formatCommentTime(value: String): String {
+    val raw = value.trim()
+    if (raw.isBlank()) return ""
+    val num = raw.toLongOrNull()
+    if (num != null) {
+        val ms = if (num < 100000000000L) num * 1000L else num
+        return try {
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+        } catch (_: Exception) {
+            raw
+        }
+    }
+    // already formatted string
+    return raw
+}
+
+private fun jsonTimeString(obj: JsonObject, vararg keys: String): String {
+    for (k in keys) {
+        val el = obj.get(k) ?: continue
+        if (el.isJsonNull) continue
+        if (el.isJsonPrimitive) {
+            val p = el.asJsonPrimitive
+            val raw = if (p.isNumber) p.asLong.toString() else p.asString
+            val formatted = formatCommentTime(raw)
+            if (formatted.isNotBlank()) return formatted
+        }
+    }
+    return ""
+}
+
 @Composable
 private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: () -> Unit, onDelete: () -> Unit) {
     val name = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: c.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
     val content = c.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: c.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val time = c.get("time")?.takeIf { !it.isJsonNull }?.asString ?: c.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val time = jsonTimeString(c, "time", "comment_time", "create_time")
     val likes = c.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val uid = c.get("user_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val myId = SessionManager.user?.id ?: 0
@@ -1785,7 +1823,7 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
         scoreRaw.isJsonPrimitive -> scoreRaw.asString.trim().toDoubleOrNull()?.toInt() ?: 0
         else -> 0
     }
-    val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("create_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val time = jsonTimeString(r, "time", "comment_time", "create_time")
     val likes = r.get("up_count")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val avatar = listOf("user_portrait", "avatar", "user_avatar", "pic").firstNotNullOfOrNull { k ->
         r.get(k)?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotBlank() && it != "null" }

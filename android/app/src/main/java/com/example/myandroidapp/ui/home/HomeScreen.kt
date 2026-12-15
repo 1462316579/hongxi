@@ -67,6 +67,12 @@ fun HomeScreen(
     var selectedTypeId by remember { mutableIntStateOf(0) } // 0 = 推荐
     var categoryItems by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var categorySort by remember { mutableStateOf("new") }
+    var categoryArea by remember { mutableStateOf("") }
+    var categoryYear by remember { mutableStateOf("") }
+    var categoryLang by remember { mutableStateOf("") }
+    var categoryClass by remember { mutableStateOf("") }
+    var categoryExtendOptions by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var showCategoryFilterSheet by remember { mutableStateOf(false) }
     var banners by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var noticeText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -116,7 +122,12 @@ fun HomeScreen(
         scope.launch {
             if (append) loadingMore = true else { loading = true; error = null }
             runCatching {
-                val res = api.getClassify(typeId = typeId, page = page, limit = 30)
+                val hasExtFilter = categoryArea.isNotBlank() || categoryYear.isNotBlank() || categoryLang.isNotBlank() || categoryClass.isNotBlank()
+                val res = if (hasExtFilter || sort != "new") {
+                    api.getVodExtendListRaw(typeId = typeId, mid = 1, page = page, limit = 30, className = categoryClass, sort = sort.takeIf { it != "new" } ?: "", area = categoryArea, year = categoryYear, lang = categoryLang)
+                } else {
+                    api.getClassify(typeId = typeId, page = page, limit = 30)
+                }
                 val list = parseList(res)
                 val merged = if (append) (categoryItems + list).distinctBy { it.vodId } else list
                 categoryItems = merged
@@ -124,7 +135,8 @@ fun HomeScreen(
                 val pagecount = res.get("pagecount")?.takeIf { !it.isJsonNull }?.asInt ?: if (list.size < 30) page else page + 1
                 val hasMore = page < pagecount && list.isNotEmpty()
                 categoryHasMore = hasMore
-                HomeSectionCache.categories["${typeId}|$sort"] = CategoryCacheEntry(merged, page, hasMore)
+                val cacheKey = "${typeId}|$sort|$categoryClass|$categoryArea|$categoryYear|$categoryLang"
+                HomeSectionCache.categories[cacheKey] = CategoryCacheEntry(merged, page, hasMore)
             }.onFailure { if (!append) error = it.message }
             loading = false
             loadingMore = false
@@ -311,7 +323,26 @@ fun HomeScreen(
                 tabs.forEachIndexed { index, tab ->
                     val selected = tab.typeId == selectedTypeId
                     Column(
-                        modifier = Modifier.padding(end = 20.dp).clickable { selectedTypeId = tab.typeId; if (tab.typeId != 0) { categorySort = "new" } },
+                        modifier = Modifier.padding(end = 20.dp).clickable {
+                            selectedTypeId = tab.typeId
+                            if (tab.typeId != 0) {
+                                categorySort = "new"; categoryArea = ""; categoryYear = ""; categoryLang = ""; categoryClass = ""; categoryExtendOptions = emptyMap()
+                                scope.launch {
+                                    runCatching { api.getVodExtends(typeId = tab.typeId, mid = 1) }.onSuccess { res ->
+                                        val data = if (res.has("data") && res.get("data").isJsonObject) res.getAsJsonObject("data") else res
+                                        fun arr(key: String): List<String> {
+                                            val a = data.get(key)
+                                            return when {
+                                                a == null || a.isJsonNull -> emptyList()
+                                                a.isJsonArray -> a.asJsonArray.mapNotNull { it.takeIf { e -> !e.isJsonNull }?.asString?.trim() }.filter { it.isNotBlank() }
+                                                else -> emptyList()
+                                            }
+                                        }
+                                        categoryExtendOptions = mapOf("class" to arr("class"), "area" to arr("area"), "year" to arr("year"), "lang" to arr("lang")).filterValues { it.isNotEmpty() }
+                                    }
+                                }
+                            }
+                        },
                         horizontalAlignment = Alignment.Start
                     ) {
                         Text(
