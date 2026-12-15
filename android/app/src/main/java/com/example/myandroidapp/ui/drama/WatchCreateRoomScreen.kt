@@ -58,11 +58,17 @@ fun WatchCreateRoomScreen(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    // simple video picker dialog
+    // 选择视频（对齐 maccms10-app：搜索页选择）
     var showPicker by remember { mutableStateOf(false) }
     var keyword by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showPicker) {
+        if (showPicker && results.isEmpty()) {
+            doSearch()
+        }
+    }
 
     fun doSearch() {
         scope.launch {
@@ -265,36 +271,71 @@ fun WatchCreateRoomScreen(
     }
 
     if (showPicker) {
-        AlertDialog(
-            onDismissRequest = { showPicker = false },
-            title = { Text("选择视频") },
-            text = {
-                Column {
-                    OutlinedTextField(value = keyword, onValueChange = { keyword = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("搜索视频") }, singleLine = true)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { doSearch() }, enabled = !searching) { Text(if (searching) "搜索中..." else "搜索") }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showPicker = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text("选择视频") },
+                        navigationIcon = { IconButton(onClick = { showPicker = false }) { AppIcon("arrow_back_rounded", contentDescription = "返回") } }
+                    )
+                }
+            ) { inner ->
+                Column(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp)) {
+                    OutlinedTextField(
+                        value = keyword,
+                        onValueChange = { keyword = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("搜索视频") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        trailingIcon = {
+                            TextButton(onClick = { doSearch() }, enabled = !searching) { Text(if (searching) "搜索中" else "搜索") }
+                        }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    if (searching && results.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         results.forEach { item ->
-                            Column(
-                                Modifier.fillMaxWidth().clickable {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                tonalElevation = 1.dp,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
                                     selectedVodId = item.vodId
                                     selectedVodName = item.vodName
-                                    if (title.isBlank()) title = item.vodName
+                                    title = item.vodName // 对齐 maccms10-app：选择后填充标题
                                     showPicker = false
-                                }.padding(vertical = 10.dp)
+                                }
                             ) {
-                                Text(item.vodName, fontWeight = if (selectedVodId == item.vodId) FontWeight.Bold else FontWeight.Normal)
-                                Text(item.vodRemarks.ifBlank { item.vodYear }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (item.vodPic.isNotBlank()) {
+                                        coil.compose.AsyncImage(
+                                            model = com.example.myandroidapp.data.api.ApiClient.resolveUrl(item.vodPic),
+                                            contentDescription = item.vodName,
+                                            modifier = Modifier.size(56.dp, 74.dp).clip(RoundedCornerShape(8.dp)),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.vodName, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(item.vodRemarks.ifBlank { item.vodYear.ifBlank { "视频" } }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (selectedVodId == item.vodId) {
+                                        AppIcon("check_rounded", contentDescription = "已选", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
                             }
+                        }
+                        if (!searching && keyword.isNotBlank() && results.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无结果", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showPicker = false }) { Text("关闭") } }
-        )
+            }
+        }
     }
 }
 
