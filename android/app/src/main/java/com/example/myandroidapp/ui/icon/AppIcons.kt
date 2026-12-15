@@ -42,7 +42,7 @@ fun appIconVector(name: String): ImageVector {
         "dark_mode_rounded", "light_mode_rounded", "brightness_6_rounded" -> Lucide.Sun
         "movie_rounded", "smart_display_rounded", "slideshow_rounded" -> Lucide.Clapperboard
         "bookmark_rounded", "bookmark_border_rounded" -> Lucide.Bookmark
-        "favorite_rounded", "favorite_border_rounded", "favorite_border" -> Lucide.ThumbsUp
+        "favorite_rounded", "favorite_border_rounded", "favorite_border" -> Lucide.Heart
         "star_rounded", "star_outline", "star_border_rounded", "star_half_rounded" -> Lucide.Star
         "card_giftcard_rounded" -> Lucide.Gift
         "download_rounded", "file_download_outlined" -> Lucide.Download
@@ -202,8 +202,8 @@ fun appIconVector(name: String): ImageVector {
             n.contains("settings") -> Lucide.Settings
             n.contains("download") -> Lucide.Download
             n.contains("refresh") -> Lucide.RotateCw
-            n.contains("favorite") || n.contains("bookmark") -> Lucide.Bookmark
-            n.contains("heart") -> Lucide.Heart
+            n.contains("favorite") || n.contains("heart") -> Lucide.Heart
+            n.contains("bookmark") -> Lucide.Bookmark
             n.contains("star") -> Lucide.Star
             n.contains("person") || n.contains("account") -> Lucide.User
             n.contains("people") || n.contains("group") -> Lucide.UsersRound
