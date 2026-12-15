@@ -71,7 +71,7 @@ class PageCurlView @JvmOverloads constructor(
     private var animFromY = 0f
     private var animToY = 0f
     private var animToNext = true
-    private val animDuration = 420L
+    private val animDuration = 450L
 
     private val touch = PointF()
     private val corner = PointF() // C 固定角
@@ -620,8 +620,8 @@ class PageCurlView @JvmOverloads constructor(
         val ay = touch.y.coerceIn(0f, h)
         val distAC = hypot(corner.x - ax, corner.y - ay)
         val foldWidth = (distAC / 2f).coerceAtLeast(1f)
-        val shadowW = (foldWidth * 0.22f).coerceIn(14f, 36f)
-        val alpha = (40 + (foldWidth / w) * 50).toInt().coerceIn(30, 75)
+        val shadowW = (foldWidth * 0.18f).coerceIn(12f, 30f)
+        val alpha = (28 + (foldWidth / w) * 38).toInt().coerceIn(20, 58)
 
         // 在折痕线两侧画窄阴影：主要落在底页（正面剩余侧）靠近折痕处
         val fdx = foldDx - foldBx
@@ -719,7 +719,7 @@ class PageCurlView @JvmOverloads constructor(
                 velocityTracker?.recycle(); velocityTracker = null
                 val upX = event.x.coerceIn(0f, widthPx.toFloat())
                 val upY = event.y.coerceIn(0f, heightPx.toFloat())
-                val movedEnough = moved && abs(upX - downX) > 12f
+                val movedEnough = moved && (abs(upX - downX) > 24f || abs(upY - downY) > 24f)
                 dragging = false
 
                 if (!movedEnough) {
@@ -734,7 +734,7 @@ class PageCurlView @JvmOverloads constructor(
                     return true
                 }
 
-                val shouldTurn = if (dragFromRight) (upX < widthPx * 0.55f || vx < -700f) else (upX > widthPx * 0.45f || vx > 700f)
+                val shouldTurn = if (dragFromRight) (upX < widthPx * 0.60f || vx < -650f) else (upX > widthPx * 0.40f || vx > 650f)
                 if (shouldTurn) {
                     animateTurnCommit(toNext = dragFromRight, fromX = upX, fromY = upY)
                 } else {
