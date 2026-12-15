@@ -640,7 +640,7 @@ fun VideoDetailScreen(
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
 
                 stickyHeader {
-                    Surface(color = Color.White) {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -657,7 +657,7 @@ fun VideoDetailScreen(
                                                 text = label,
                                                 fontSize = 15.sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (selected) Color(0xFF2F7DF6) else Color(0xFF4B5563)
+                                                color = if (selected) Color(0xFF2F7DF6) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Spacer(Modifier.height(10.dp))
                                             Box(
@@ -686,7 +686,7 @@ fun VideoDetailScreen(
                                     }
                                 }
                             }
-                            HorizontalDivider(color = Color(0xFFF0F0F0))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                         }
                     }
                 }
@@ -1127,7 +1127,7 @@ fun VideoDetailScreen(
 
                     // 底部固定互动栏（对齐 maccms10-app）
                     if (tab == 1) {
-                        Surface(color = Color.White, shadowElevation = 6.dp) {
+                        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1166,7 +1166,7 @@ fun VideoDetailScreen(
                             }
                         }
                     } else if (tab == 2) {
-                        Surface(color = Color.White, shadowElevation = 6.dp) {
+                        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
                                 verticalAlignment = Alignment.CenterVertically
