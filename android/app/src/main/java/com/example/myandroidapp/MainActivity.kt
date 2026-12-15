@@ -56,6 +56,7 @@ import com.example.myandroidapp.ui.profile.MemberScreen
 import com.example.myandroidapp.ui.profile.MessagesScreen
 import com.example.myandroidapp.ui.profile.NoticesScreen
 import com.example.myandroidapp.ui.profile.ProfileEditScreen
+import com.example.myandroidapp.ui.profile.AccountSecurityScreen
 import com.example.myandroidapp.ui.profile.ProfileScreen
 import com.example.myandroidapp.ui.profile.ResetPasswordScreen
 import com.example.myandroidapp.ui.profile.RegisterScreen
@@ -474,6 +475,13 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("scanTv") { ScanTvLoginScreen(onBack = { navController.popBackStack() }) }
                         composable("profileEdit") { ProfileEditScreen(onBack = { navController.popBackStack() }) }
+                        composable("accountSecurity") {
+                            AccountSecurityScreen(
+                                onBack = { navController.popBackStack() },
+                                onChangePassword = { navController.navigate("changePassword") },
+                                onDeviceManagement = { navController.navigate("deviceManagement") }
+                            )
+                        }
                         composable("likes") {
                             LikesScreen(
                                 onBack = { navController.popBackStack() },
@@ -529,7 +537,7 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             SettingsScreen(
                                 onBack = { navController.popBackStack() },
-                                onOpenAccountSecurity = { navController.navigate("profileEdit") },
+                                onOpenAccountSecurity = { navController.navigate("accountSecurity") },
                                 onOpenChangePassword = { navController.navigate("changePassword") },
                                 onOpenDeviceManagement = { navController.navigate("devices") },
                                 onOpenVersionManage = { navController.navigate("versionManage") }
