@@ -1,5 +1,7 @@
 package com.example.myandroidapp.ui.reading
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
@@ -8,15 +10,14 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.animation.DecelerateInterpolator
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
+import kotlin.math.*
 
 /**
- * 仿真翻页 View（整页位图 + 折痕反射 + 圆柱弧度 + 窄阴影）
- * 保持与 NovelReaderScreen 现有接入 API 兼容。
+ * 仿真翻页 View
+ * - 整页预渲染 Bitmap（避免文本裁剪撕裂）
+ * - 折痕几何：右下角 C 固定，A 为触摸点，折痕为 AC 垂直平分线
+ * - 折痕边使用贝塞尔曲线
+ * - 背面使用 drawBitmapMesh 做圆柱卷曲 + 反射
  */
 class PageCurlView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
@@ -65,34 +66,44 @@ class PageCurlView @JvmOverloads constructor(
     private var dragging = false
     private var dragFromRight = true
     private var animating = false
-    private var animStartMs = 0L
-    private val animDuration = 420L
     private var animFromX = 0f
     private var animToX = 0f
     private var animFromY = 0f
     private var animToY = 0f
     private var animToNext = true
+    private val animDuration = 420L
 
     private val touch = PointF()
-    private val corner = PointF()
+    private val corner = PointF() // C 固定角
 
-    // geometry
-    private var foldAx = 0f
-    private var foldAy = 0f
+    // fold geometry
     private var foldBx = 0f
     private var foldBy = 0f
-    private var foldMx = 0f
-    private var foldMy = 0f
-    private val foldPath = Path()
+    private var foldDx = 0f
+    private var foldDy = 0f
+    private var foldCtrlX = 0f
+    private var foldCtrlY = 0f
+    private var foldCtrl2X = 0f
+    private var foldCtrl2Y = 0f
+    private var foldAngleRad = 0f
+    private var foldLineValid = false
+
     private val frontPath = Path()
     private val backPath = Path()
+    private val shadowPath = Path()
+
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true; isDither = true }
+    private val backTintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0x15, 0, 0, 0) }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.5f
-        color = Color.argb(70, 255, 255, 255)
+        strokeWidth = 1.2f
+        color = Color.argb(90, 255, 255, 255)
     }
+
+    // mesh
+    private val GRID = 20
+    private val meshVerts = FloatArray((GRID + 1) * (GRID + 1) * 2)
 
     private var velocityTracker: VelocityTracker? = null
     private var downX = 0f
@@ -139,18 +150,22 @@ class PageCurlView @JvmOverloads constructor(
             if (idx in 0 until p.pageCount()) p.drawPage(c, idx, widthPx, heightPx)
             return b
         }
-        currentBitmap?.recycle(); nextBitmap?.recycle(); prevBitmap?.recycle()
+        recycleBitmaps()
         currentBitmap = bmp(currentIndex)
         nextBitmap = if (currentIndex < p.pageCount() - 1) bmp(currentIndex + 1) else null
         prevBitmap = if (currentIndex > 0) bmp(currentIndex - 1) else null
         cachedIndex = currentIndex
     }
 
-    private fun invalidateCache() {
-        cachedIndex = -1
+    private fun recycleBitmaps() {
         currentBitmap?.recycle(); currentBitmap = null
         nextBitmap?.recycle(); nextBitmap = null
         prevBitmap?.recycle(); prevBitmap = null
+    }
+
+    private fun invalidateCache() {
+        cachedIndex = -1
+        recycleBitmaps()
     }
 
     private fun startAnim(toNext: Boolean) {
@@ -159,37 +174,22 @@ class PageCurlView @JvmOverloads constructor(
         animToNext = toNext
         dragFromRight = toNext
         corner.set(if (toNext) w else 0f, h)
-        animFromX = if (toNext) w - 2f else 2f
-        animFromY = h * 0.72f
-        animToX = if (toNext) -w * 0.15f else w * 1.15f
-        animToY = h * 0.72f
+        animFromX = if (toNext) w - 1f else 1f
+        animFromY = h * 0.78f
+        animToX = if (toNext) -w * 0.2f else w * 1.2f
+        animToY = h * 0.78f
         touch.set(animFromX, animFromY)
-        animStartMs = System.currentTimeMillis()
         animating = true
         dragging = false
-        invalidate()
+        animateTurn(fromX = animFromX, fromY = animFromY, toX = animToX, toY = animToY, toNext = toNext, duration = animDuration, commit = true)
     }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         ensureBitmaps()
         val cur = currentBitmap ?: run { canvas.drawColor(bgColor); return }
 
         if (animating) {
-            val t = ((System.currentTimeMillis() - animStartMs).toFloat() / animDuration).coerceIn(0f, 1f)
-            val ease = 1f - (1f - t) * (1f - t) * (1f - t)
-            touch.x = animFromX + (animToX - animFromX) * ease
-            touch.y = animFromY + (animToY - animFromY) * ease
             drawTurn(canvas, cur)
-            if (t < 1f) {
-                postInvalidateOnAnimation()
-            } else {
-                animating = false
-                if (animToNext) currentIndex++ else currentIndex--
-                cachedIndex = -1
-                provider?.onPageChanged(currentIndex)
-                invalidate()
-            }
             return
         }
 
@@ -202,191 +202,486 @@ class PageCurlView @JvmOverloads constructor(
 
     private fun drawTurn(canvas: Canvas, cur: Bitmap) {
         val next = if (dragFromRight) nextBitmap else prevBitmap
-        // 底层
         if (next != null) canvas.drawBitmap(next, 0f, 0f, bitmapPaint) else canvas.drawColor(bgColor)
 
-        calcFoldGeometry()
-        if (!foldValid()) {
+        if (!calcFoldGeometry()) {
             canvas.drawBitmap(cur, 0f, 0f, bitmapPaint)
             return
         }
-
         buildPaths()
 
-        // 底层阴影（折痕附近）
+        // 底页阴影（在折痕内侧）
         drawUnderShadow(canvas)
 
-        // 翻起背面
+        // 背面（翻起部分）
         canvas.save()
         canvas.clipPath(backPath)
         drawBackFace(canvas, cur)
         canvas.restore()
 
-        // 正面剩余部分
+        // 正面剩余
         canvas.save()
         canvas.clipPath(frontPath)
         canvas.drawBitmap(cur, 0f, 0f, bitmapPaint)
         canvas.restore()
 
         // 折痕高光
-        canvas.drawLine(foldBx, foldBy, foldAx, foldAy, linePaint)
+        drawSpineHighlight(canvas)
     }
 
-    private fun calcFoldGeometry() {
+    /**
+     * 计算折痕几何。
+     * 右翻：C 固定在右下角 (w,h)，A 为触摸点。
+     * 折痕为 AC 的垂直平分线，与页面边界求交得到 B(上/左边) 和 D(右/下边)。
+     */
+    private fun calcFoldGeometry(): Boolean {
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
+        if (w <= 0f || h <= 0f) return false
+
         corner.set(if (dragFromRight) w else 0f, h)
-        val minX = if (dragFromRight) 0f else 0f
-        val maxX = w
-        touch.x = touch.x.coerceIn(minX, maxX)
-        touch.y = touch.y.coerceIn(h * 0.35f, h)
 
-        foldAx = touch.x
-        foldAy = touch.y
-        foldMx = (foldAx + corner.x) / 2f
-        foldMy = (foldAy + corner.y) / 2f
+        // 触摸点钳制
+        touch.x = touch.x.coerceIn(0f, w)
+        touch.y = touch.y.coerceIn(0f, h)
 
-        // 与顶边 y=0 的交点（基于 corner->touch 的垂直平分线）
-        val dx = corner.x - foldAx
-        val dy = corner.y - foldAy
-        if (abs(dy) < 0.001f) {
-            foldBx = foldMx
-            foldBy = 0f
-        } else {
-            val t = (corner.y - foldMy) / dy
-            foldBx = foldMx + dx * t
-            foldBy = 0f
-            // 防止折痕点跑太远，限制后再做轻微弧度偏移
-            foldBx = foldBx.coerceIn(-w * 0.25f, w * 1.25f)
+        val ax = touch.x
+        val ay = touch.y
+        val cx = corner.x
+        val cy = corner.y
+
+        val dxAC = cx - ax
+        val dyAC = cy - ay
+        val distAC = hypot(dxAC, dyAC)
+        if (distAC < 1f) { foldLineValid = false; return false }
+
+        // 中点 M
+        val mx = (ax + cx) / 2f
+        val my = (ay + cy) / 2f
+
+        // 垂直平分线方向（AC 的法向）
+        // AC = (dxAC, dyAC), perp = (-dyAC, dxAC)
+        val px = -dyAC
+        val py = dxAC
+        val plen = hypot(px, py)
+        if (plen < 0.001f) { foldLineValid = false; return false }
+        val dirX = px / plen
+        val dirY = py / plen
+
+        // 求折痕线与边界交点：M + t * dir
+        // 我们需要两个交点：一个在上边(y=0)或左/右边，一个在右边(x=w)/左边(x=0)或下边附近
+        val candidates = ArrayList<Pair<Float, Float>>(4)
+
+        // 与 y=0 交
+        if (abs(dirY) > 0.0001f) {
+            val t = (0f - my) / dirY
+            val x = mx + t * dirX
+            if (x >= -w * 0.2f && x <= w * 1.2f) candidates.add(x to 0f)
+        }
+        // 与 y=h 交
+        if (abs(dirY) > 0.0001f) {
+            val t = (h - my) / dirY
+            val x = mx + t * dirX
+            if (x >= -w * 0.2f && x <= w * 1.2f) candidates.add(x to h)
+        }
+        // 与 x=0 交
+        if (abs(dirX) > 0.0001f) {
+            val t = (0f - mx) / dirX
+            val y = my + t * dirY
+            if (y >= -h * 0.2f && y <= h * 1.2f) candidates.add(0f to y)
+        }
+        // 与 x=w 交
+        if (abs(dirX) > 0.0001f) {
+            val t = (w - mx) / dirX
+            val y = my + t * dirY
+            if (y >= -h * 0.2f && y <= h * 1.2f) candidates.add(w to y)
         }
 
-        // 轻微圆柱弧度：将折痕中点向触摸点方向偏移（通过 path 控制点实现）
-    }
+        if (candidates.size < 2) { foldLineValid = false; return false }
 
-    private fun foldValid(): Boolean {
-        val w = widthPx.toFloat()
-        val foldWidth = if (dragFromRight) (w - foldAx) else foldAx
-        return foldWidth > 4f && foldWidth < w * 1.2f
+        // 选择两个最合适的点：右翻时通常是上边点和右边点
+        // 按位置挑：一个靠近顶部/左侧，一个靠近右侧/底部
+        val unique = candidates.distinctBy { "${(it.first * 10).toInt()}_${(it.second * 10).toInt()}" }
+        if (unique.size < 2) { foldLineValid = false; return false }
+
+        // 选 y 最小的作为 B（上端），另一个作为 D（下/右端）
+        val sorted = unique.sortedWith(compareBy({ it.second }, { it.first }))
+        val top = sorted.first()
+        val bottom = sorted.last()
+
+        // 对右翻，B应在上边附近，D应在右边附近；若不合理则取最接近的组合
+        if (dragFromRight) {
+            val topEdge = unique.filter { abs(it.second) < 0.1f }.minByOrNull { abs(it.first - w * 0.5f) }
+            val rightEdge = unique.filter { abs(it.first - w) < 0.1f }.minByOrNull { abs(it.second - h * 0.5f) }
+            val leftEdge = unique.filter { abs(it.first) < 0.1f }.minByOrNull { abs(it.second - h * 0.5f) }
+            val bottomEdge = unique.filter { abs(it.second - h) < 0.1f }.minByOrNull { abs(it.first - w * 0.5f) }
+
+            when {
+                topEdge != null && rightEdge != null -> { foldBx = topEdge.first; foldBy = topEdge.second; foldDx = rightEdge.first; foldDy = rightEdge.second }
+                topEdge != null && bottomEdge != null -> { foldBx = topEdge.first; foldBy = topEdge.second; foldDx = bottomEdge.first; foldDy = bottomEdge.second }
+                leftEdge != null && rightEdge != null -> { foldBx = leftEdge.first; foldBy = leftEdge.second; foldDx = rightEdge.first; foldDy = rightEdge.second }
+                else -> { foldBx = top.first; foldBy = top.second; foldDx = bottom.first; foldDy = bottom.second }
+            }
+        } else {
+            val topEdge = unique.filter { abs(it.second) < 0.1f }.minByOrNull { abs(it.first - w * 0.5f) }
+            val leftEdge = unique.filter { abs(it.first) < 0.1f }.minByOrNull { abs(it.second - h * 0.5f) }
+            val rightEdge = unique.filter { abs(it.first - w) < 0.1f }.minByOrNull { abs(it.second - h * 0.5f) }
+            val bottomEdge = unique.filter { abs(it.second - h) < 0.1f }.minByOrNull { abs(it.first - w * 0.5f) }
+            when {
+                topEdge != null && leftEdge != null -> { foldBx = topEdge.first; foldBy = topEdge.second; foldDx = leftEdge.first; foldDy = leftEdge.second }
+                topEdge != null && bottomEdge != null -> { foldBx = topEdge.first; foldBy = topEdge.second; foldDx = bottomEdge.first; foldDy = bottomEdge.second }
+                leftEdge != null && rightEdge != null -> { foldBx = leftEdge.first; foldBy = leftEdge.second; foldDx = rightEdge.first; foldDy = rightEdge.second }
+                else -> { foldBx = top.first; foldBy = top.second; foldDx = bottom.first; foldDy = bottom.second }
+            }
+        }
+
+        // 折痕方向与法向
+        val fdx = foldDx - foldBx
+        val fdy = foldDy - foldBy
+        val flen = hypot(fdx, fdy)
+        if (flen < 1f) { foldLineValid = false; return false }
+        foldAngleRad = atan2(fdy, fdx)
+
+        // 控制点：让折痕边向内弯曲（圆柱卷曲）
+        val midFx = (foldBx + foldDx) / 2f
+        val midFy = (foldBy + foldDy) / 2f
+        // 法向（指向触摸点 A 所在的翻起侧）
+        var nx = -fdy / flen
+        var ny = fdx / flen
+        // 确保法向朝向 A
+        val toA = (ax - midFx) * nx + (ay - midFy) * ny
+        if (toA < 0f) { nx = -nx; ny = -ny }
+
+        val foldWidth = distAC / 2f
+        val bulge = (foldWidth * 0.18f).coerceIn(0f, min(w, h) * 0.12f)
+        // 两个控制点（cubic）使曲线更自然
+        val t1 = 0.25f
+        val t2 = 0.75f
+        val p1x = foldBx + fdx * t1
+        val p1y = foldBy + fdy * t1
+        val p2x = foldBx + fdx * t2
+        val p2y = foldBy + fdy * t2
+        foldCtrlX = p1x + nx * bulge
+        foldCtrlY = p1y + ny * bulge
+        foldCtrl2X = p2x + nx * bulge
+        foldCtrl2Y = p2y + ny * bulge
+
+        foldLineValid = true
+        return true
     }
 
     private fun buildPaths() {
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
-
-        // 曲线控制点（轻微卷曲）
-        val cx = (foldBx + foldAx) / 2f
-        val cy = (foldBy + foldAy) / 2f
-        val bulge = ((if (dragFromRight) (corner.x - foldAx) else (foldAx - corner.x)) * 0.08f).coerceIn(0f, w * 0.06f)
-        val ctrlX = if (dragFromRight) (cx - bulge) else (cx + bulge)
-        val ctrlY = cy
-
-        backPath.reset()
         frontPath.reset()
+        backPath.reset()
+        shadowPath.reset()
+
+        // 折痕曲线（共用）
+        fun Path.foldCurve() {
+            // B -> D 沿折痕曲线
+            this.moveTo(foldBx, foldBy)
+            this.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+        }
+        fun Path.foldCurveReverse() {
+            // D -> B
+            this.moveTo(foldDx, foldDy)
+            this.cubicTo(foldCtrl2X, foldCtrl2Y, foldCtrlX, foldCtrlY, foldBx, foldBy)
+        }
 
         if (dragFromRight) {
-            // 背面：折痕右侧到右下角
+            // backPath: 折痕曲线 B->D，然后沿页面右/下边到 C(右下角)再到右上，再到 B
             backPath.moveTo(foldBx, foldBy)
-            backPath.quadTo(ctrlX, ctrlY, foldAx, foldAy)
-            backPath.lineTo(w, h)
-            backPath.lineTo(w, 0f)
+            backPath.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+            // D 在右边(x==w)或下边(y==h)
+            if (abs(foldDx - w) < 0.5f) {
+                // D on right edge
+                backPath.lineTo(w, h)
+                backPath.lineTo(w, 0f)
+            } else {
+                // D on bottom edge
+                backPath.lineTo(w, h)
+                backPath.lineTo(w, 0f)
+            }
+            if (abs(foldBy - 0f) < 0.5f) {
+                // B on top edge
+                // already at (w,0), go to B
+                // (w,0) -> B is along top edge
+            } else {
+                // B on left edge
+                backPath.lineTo(0f, 0f)
+            }
             backPath.close()
 
-            // 正面剩余：左侧到折痕
-            frontPath.moveTo(0f, 0f)
-            frontPath.lineTo(foldBx, foldBy)
-            frontPath.quadTo(ctrlX, ctrlY, foldAx, foldAy)
-            frontPath.lineTo(0f, h)
+            // 更稳妥：按 D/B 实际位置构建
+            backPath.reset()
+            backPath.moveTo(foldBx, foldBy)
+            backPath.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+            when {
+                abs(foldDx - w) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    // D on right edge, B on top edge
+                    backPath.lineTo(w, h)
+                    backPath.lineTo(w, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDx - w) < 0.5f && abs(foldBx - 0f) < 0.5f -> {
+                    // D on right edge, B on left edge
+                    backPath.lineTo(w, h)
+                    backPath.lineTo(0f, h)
+                    backPath.lineTo(0f, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDy - h) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    // D on bottom edge, B on top edge
+                    backPath.lineTo(w, h)
+                    backPath.lineTo(w, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                else -> {
+                    // fallback
+                    backPath.lineTo(w, h)
+                    backPath.lineTo(w, 0f)
+                    backPath.lineTo(0f, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+            }
+            backPath.close()
+
+            // frontPath: 整页减去 backPath 侧（左/上剩余）
+            frontPath.moveTo(foldBx, foldBy)
+            frontPath.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+            when {
+                abs(foldDx - w) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    frontPath.lineTo(w, h)
+                    frontPath.lineTo(0f, h)
+                    frontPath.lineTo(0f, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDx - w) < 0.5f && abs(foldBx - 0f) < 0.5f -> {
+                    frontPath.lineTo(w, h)
+                    frontPath.lineTo(w, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDy - h) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    frontPath.lineTo(foldDx, foldDy)
+                    frontPath.lineTo(0f, h)
+                    frontPath.lineTo(0f, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+                else -> {
+                    frontPath.lineTo(0f, h)
+                    frontPath.lineTo(0f, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+            }
             frontPath.close()
         } else {
-            // 左侧翻页
+            // 左翻（镜像情况）
             backPath.moveTo(foldBx, foldBy)
-            backPath.quadTo(ctrlX, ctrlY, foldAx, foldAy)
-            backPath.lineTo(0f, h)
-            backPath.lineTo(0f, 0f)
+            backPath.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+            when {
+                abs(foldDx - 0f) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    // D on left edge, B on top edge
+                    backPath.lineTo(0f, h)
+                    backPath.lineTo(0f, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDx - 0f) < 0.5f && abs(foldBx - w) < 0.5f -> {
+                    // D on left edge, B on right edge
+                    backPath.lineTo(0f, h)
+                    backPath.lineTo(w, h)
+                    backPath.lineTo(w, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDy - h) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    backPath.lineTo(0f, h)
+                    backPath.lineTo(0f, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+                else -> {
+                    backPath.lineTo(0f, h)
+                    backPath.lineTo(0f, 0f)
+                    backPath.lineTo(w, 0f)
+                    backPath.lineTo(foldBx, foldBy)
+                }
+            }
             backPath.close()
 
-            frontPath.moveTo(w, 0f)
-            frontPath.lineTo(foldBx, foldBy)
-            frontPath.quadTo(ctrlX, ctrlY, foldAx, foldAy)
-            frontPath.lineTo(w, h)
+            frontPath.moveTo(foldBx, foldBy)
+            frontPath.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+            when {
+                abs(foldDx - 0f) < 0.5f && abs(foldBy - 0f) < 0.5f -> {
+                    frontPath.lineTo(0f, h)
+                    frontPath.lineTo(w, h)
+                    frontPath.lineTo(w, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+                abs(foldDx - 0f) < 0.5f && abs(foldBx - w) < 0.5f -> {
+                    frontPath.lineTo(0f, h)
+                    frontPath.lineTo(0f, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+                else -> {
+                    frontPath.lineTo(w, h)
+                    frontPath.lineTo(w, 0f)
+                    frontPath.lineTo(foldBx, foldBy)
+                }
+            }
             frontPath.close()
         }
     }
-
     private fun drawBackFace(canvas: Canvas, cur: Bitmap) {
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
-        // 背面底色
+        if (w <= 0f || h <= 0f) return
+
+        // 纸张底色
         canvas.drawColor(bgColor)
 
-        // 关于折痕线做 1:1 反射（避免横向压缩）
-        val dx = foldAx - foldBx
-        val dy = foldAy - foldBy
-        val len = hypot(dx, dy).coerceAtLeast(1f)
-        val nx = -dy / len // 法向
-        val ny = dx / len
+        // 背面内容：先画镜像位图（带网格卷曲），再压暗
+        drawBackMesh(canvas, cur)
 
-        // 反射矩阵：P' = P - 2*((P-M)·n)*n
-        // 用 Canvas matrix 组合：平移到折痕点 -> 旋转到折痕坐标系 -> scale(-1,1) -> 反旋转 -> 反平移
-        val angle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
-        val matrix = Matrix()
-        matrix.postTranslate(-foldBx, -foldBy)
-        matrix.postRotate(-angle)
-        matrix.postScale(-1f, 1f)
-        matrix.postRotate(angle)
-        matrix.postTranslate(foldBx, foldBy)
-
-        // 轻微圆柱偏移：让背面更贴近卷曲（不改变比例）
-        val foldWidth = if (dragFromRight) (w - foldAx).coerceAtLeast(0f) else foldAx.coerceAtLeast(0f)
-        val shift = min(foldWidth * 0.08f, w * 0.03f)
-        if (dragFromRight) matrix.postTranslate(shift * nx, shift * ny) else matrix.postTranslate(-shift * nx, -shift * ny)
-
-        canvas.drawBitmap(cur, matrix, bitmapPaint)
-
-        // 背面轻微暗化
-        val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(28, 0, 0, 0) }
-        canvas.drawPath(backPath, dark)
+        // 轻微压暗
+        canvas.drawRect(0f, 0f, w, h, backTintPaint)
     }
 
+    private fun drawBackMesh(canvas: Canvas, bitmap: Bitmap) {
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val fdx = foldDx - foldBx
+        val fdy = foldDy - foldBy
+        val flen = hypot(fdx, fdy)
+        if (flen < 1f) return
+
+        // 单位方向与法向
+        val ux = fdx / flen
+        val uy = fdy / flen
+        var nx = -uy
+        var ny = ux
+
+        // 让法向指向“翻起侧”（A 所在侧）
+        val ax = touch.x.coerceIn(0f, w)
+        val ay = touch.y.coerceIn(0f, h)
+        val aSide = (ax - foldBx) * nx + (ay - foldBy) * ny
+        if (aSide < 0f) { nx = -nx; ny = -ny }
+
+        // C 侧（被翻折的原始页区域）与 A 侧相反
+        val cxSide = ((corner.x - foldBx) * nx + (corner.y - foldBy) * ny)
+        // corner should be on the opposite side of A relative to fold line
+        // folded source points are those on corner side: sign same as cxSide
+        val cornerSign = if (cxSide >= 0f) 1f else -1f
+
+        val foldWidth = hypot(corner.x - ax, corner.y - ay) / 2f
+        val bulge = (foldWidth * 0.35f).coerceIn(0f, min(w, h) * 0.18f)
+
+        var idx = 0
+        for (row in 0..GRID) {
+            val sy = h * row / GRID.toFloat()
+            for (col in 0..GRID) {
+                val sx = w * col / GRID.toFloat()
+
+                val signed = (sx - foldBx) * nx + (sy - foldBy) * ny
+                val onFoldedSide = if (cornerSign >= 0f) signed >= -0.5f else signed <= 0.5f
+
+                var dx = sx
+                var dy = sy
+
+                if (onFoldedSide) {
+                    // 反射到折痕另一侧
+                    val dist = signed
+                    dx = sx - 2f * dist * nx
+                    dy = sy - 2f * dist * ny
+
+                    // 圆柱卷曲偏移：沿法向（朝A侧）叠加 sin(u*pi)*bulge
+                    // u: 该点到折痕线的距离 / 最大折叠宽度
+                    val distAbs = abs(dist)
+                    val u = (distAbs / foldWidth.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val curl = sin((u * Math.PI).toFloat()) * bulge
+                    // 向 A 侧外拱（即 -cornerSign 方向）
+                    val curlDir = -cornerSign
+                    dx += nx * curl * curlDir
+                    dy += ny * curl * curlDir
+                }
+
+                meshVerts[idx++] = dx
+                meshVerts[idx++] = dy
+            }
+        }
+
+        // 绘制网格（行优先）
+        canvas.drawBitmapMesh(bitmap, GRID, GRID, meshVerts, 0, null, 0, bitmapPaint)
+    }
     private fun drawUnderShadow(canvas: Canvas) {
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
-        val foldWidth = if (dragFromRight) (w - foldAx).coerceAtLeast(0f) else foldAx.coerceAtLeast(0f)
-        if (foldWidth <= 1f) return
-        val shadowW = min(36f, max(12f, foldWidth * 0.18f))
+        if (!foldLineValid) return
 
-        val left: Float
-        val right: Float
-        val colors: IntArray
-        if (dragFromRight) {
-            // 阴影落在下一页（折痕左侧）
-            val x = ((foldBx + foldAx) / 2f).coerceIn(0f, w)
-            left = (x - shadowW).coerceAtLeast(0f)
-            right = x.coerceAtMost(w)
-            colors = intArrayOf(Color.TRANSPARENT, Color.argb(55, 0, 0, 0))
-            shadowPaint.shader = LinearGradient(left, 0f, right, 0f, colors, null, Shader.TileMode.CLAMP)
-        } else {
-            val x = ((foldBx + foldAx) / 2f).coerceIn(0f, w)
-            left = x.coerceAtLeast(0f)
-            right = (x + shadowW).coerceAtMost(w)
-            colors = intArrayOf(Color.argb(55, 0, 0, 0), Color.TRANSPARENT)
-            shadowPaint.shader = LinearGradient(left, 0f, right, 0f, colors, null, Shader.TileMode.CLAMP)
-        }
+        val ax = touch.x.coerceIn(0f, w)
+        val ay = touch.y.coerceIn(0f, h)
+        val distAC = hypot(corner.x - ax, corner.y - ay)
+        val foldWidth = (distAC / 2f).coerceAtLeast(1f)
+        val shadowW = (foldWidth * 0.22f).coerceIn(14f, 36f)
+        val alpha = (40 + (foldWidth / w) * 50).toInt().coerceIn(30, 75)
 
+        // 在折痕线两侧画窄阴影：主要落在底页（正面剩余侧）靠近折痕处
+        val fdx = foldDx - foldBx
+        val fdy = foldDy - foldBy
+        val flen = hypot(fdx, fdy)
+        if (flen < 1f) return
+        val ux = fdx / flen
+        val uy = fdy / flen
+        var nx = -uy
+        var ny = ux
+        // nx 指向 A 侧
+        val aSide = (ax - foldBx) * nx + (ay - foldBy) * ny
+        if (aSide < 0f) { nx = -nx; ny = -ny }
+
+        // 底页侧是 -nx 方向（即 C 侧）
+        // 构造一个沿折痕的窄矩形带
+        val p1x = foldBx - nx * shadowW
+        val p1y = foldBy - ny * shadowW
+        val p2x = foldDx - nx * shadowW
+        val p2y = foldDy - ny * shadowW
+        val p3x = foldDx
+        val p3y = foldDy
+        val p4x = foldBx
+        val p4y = foldBy
+
+        shadowPath.reset()
+        shadowPath.moveTo(p1x, p1y)
+        shadowPath.lineTo(p2x, p2y)
+        shadowPath.lineTo(p3x, p3y)
+        shadowPath.lineTo(p4x, p4y)
+        shadowPath.close()
+
+        // 渐变：从折痕处较暗到远离折痕透明
+        val midX = (foldBx + foldDx) / 2f
+        val midY = (foldBy + foldDy) / 2f
+        val startX = midX
+        val startY = midY
+        val endX = midX - nx * shadowW
+        val endY = midY - ny * shadowW
+        shadowPaint.shader = LinearGradient(
+            startX, startY, endX, endY,
+            intArrayOf(Color.argb(alpha, 0, 0, 0), Color.TRANSPARENT),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
         canvas.save()
-        // 只在底页可见区域画阴影
-        val clip = Path()
-        if (dragFromRight) {
-            clip.addRect(0f, 0f, ((foldBx + foldAx) / 2f).coerceIn(0f, w), h, Path.Direction.CW)
-        } else {
-            clip.addRect(((foldBx + foldAx) / 2f).coerceIn(0f, w), 0f, w, h, Path.Direction.CW)
-        }
-        canvas.clipPath(clip)
-        canvas.drawRect(left, 0f, right, h, shadowPaint)
+        // 阴影只画在正面剩余区域（底页露出部分）
+        canvas.clipPath(frontPath)
+        canvas.drawPath(shadowPath, shadowPaint)
         canvas.restore()
         shadowPaint.shader = null
     }
 
+    private fun drawSpineHighlight(canvas: Canvas) {
+        if (!foldLineValid) return
+        val path = Path()
+        path.moveTo(foldBx, foldBy)
+        path.cubicTo(foldCtrlX, foldCtrlY, foldCtrl2X, foldCtrl2Y, foldDx, foldDy)
+        canvas.drawPath(path, edgePaint)
+    }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (animating) return true
         when (event.actionMasked) {
@@ -395,22 +690,24 @@ class PageCurlView @JvmOverloads constructor(
                 velocityTracker?.addMovement(event)
                 dragging = true
                 moved = false
-                downX = event.x
-                downY = event.y
-                dragFromRight = event.x > widthPx * 0.5f
+                downX = event.x.coerceIn(0f, widthPx.toFloat())
+                downY = event.y.coerceIn(0f, heightPx.toFloat())
+                dragFromRight = downX > widthPx * 0.5f
                 if (dragFromRight && currentIndex >= (provider?.pageCount() ?: 1) - 1) { dragging = false; onReachEnd?.invoke(); return true }
                 if (!dragFromRight && currentIndex <= 0) { dragging = false; onReachStart?.invoke(); return true }
                 corner.set(if (dragFromRight) widthPx.toFloat() else 0f, heightPx.toFloat())
-                touch.set(event.x, event.y)
+                touch.set(downX, downY)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging) return false
                 velocityTracker?.addMovement(event)
-                val dx = event.x - downX
-                val dy = event.y - downY
+                val x = event.x.coerceIn(0f, widthPx.toFloat())
+                val y = event.y.coerceIn(0f, heightPx.toFloat())
+                val dx = x - downX
+                val dy = y - downY
                 if (!moved && (abs(dx) > 8f || abs(dy) > 8f)) moved = true
-                touch.set(event.x, event.y.coerceIn(heightPx * 0.25f, heightPx.toFloat()))
+                touch.set(x, y)
                 invalidate()
                 return true
             }
@@ -420,28 +717,28 @@ class PageCurlView @JvmOverloads constructor(
                 velocityTracker?.computeCurrentVelocity(1000)
                 val vx = velocityTracker?.xVelocity ?: 0f
                 velocityTracker?.recycle(); velocityTracker = null
-                val movedEnough = moved && abs(event.x - downX) > 12f
+                val upX = event.x.coerceIn(0f, widthPx.toFloat())
+                val upY = event.y.coerceIn(0f, heightPx.toFloat())
+                val movedEnough = moved && abs(upX - downX) > 12f
                 dragging = false
 
                 if (!movedEnough) {
                     val midStart = widthPx * 0.3f
                     val midEnd = widthPx * 0.7f
-                    if (downX in midStart..midEnd) {
-                        onCenterTap?.invoke()
-                    } else if (downX > midEnd) {
-                        nextPage(true)
-                    } else {
-                        prevPage(true)
+                    when {
+                        downX in midStart..midEnd -> onCenterTap?.invoke()
+                        downX > midEnd -> nextPage(true)
+                        else -> prevPage(true)
                     }
                     invalidate()
                     return true
                 }
 
-                val shouldTurn = if (dragFromRight) (event.x < widthPx * 0.55f || vx < -700f) else (event.x > widthPx * 0.45f || vx > 700f)
+                val shouldTurn = if (dragFromRight) (upX < widthPx * 0.55f || vx < -700f) else (upX > widthPx * 0.45f || vx > 700f)
                 if (shouldTurn) {
-                    animateTurnCommit(toNext = dragFromRight, fromX = event.x, fromY = event.y)
+                    animateTurnCommit(toNext = dragFromRight, fromX = upX, fromY = upY)
                 } else {
-                    animateTurnCancel(toNext = dragFromRight, fromX = event.x, fromY = event.y)
+                    animateTurnCancel(toNext = dragFromRight, fromX = upX, fromY = upY)
                 }
                 return true
             }
@@ -449,30 +746,30 @@ class PageCurlView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
-    private fun animateTurnCommit(toNext: Boolean, fromX: Float, fromY: Float) {
-        val w = widthPx.toFloat()
-        val targetX = if (toNext) -w * 0.15f else w * 1.15f
+    private fun animateTurn(fromX: Float, fromY: Float, toX: Float, toY: Float, toNext: Boolean, duration: Long, commit: Boolean) {
+        animating = true
+        dragFromRight = toNext
+        moved = true
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = animDuration
+            this.duration = duration
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 val t = it.animatedFraction
-                touch.x = fromX + (targetX - fromX) * t
-                touch.y = fromY + (heightPx * 0.72f - fromY) * t
-                animating = true
-                dragFromRight = toNext
-                moved = true
+                touch.x = (fromX + (toX - fromX) * t).coerceIn(0f, widthPx.toFloat())
+                touch.y = (fromY + (toY - fromY) * t).coerceIn(0f, heightPx.toFloat())
                 invalidate()
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
                     animating = false
-                    if (toNext) currentIndex++ else currentIndex--
-                    cachedIndex = -1
-                    provider?.onPageChanged(currentIndex)
+                    if (commit) {
+                        if (toNext) currentIndex++ else currentIndex--
+                        cachedIndex = -1
+                        provider?.onPageChanged(currentIndex)
+                    }
                     invalidate()
                 }
-                override fun onAnimationCancel(animation: android.animation.Animator) {
+                override fun onAnimationCancel(animation: Animator) {
                     animating = false
                     invalidate()
                 }
@@ -481,33 +778,20 @@ class PageCurlView @JvmOverloads constructor(
         animator.start()
     }
 
+    private fun animateTurnCommit(toNext: Boolean, fromX: Float, fromY: Float) {
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val targetX = if (toNext) -w * 0.15f else w * 1.15f
+        val targetY = h * 0.78f
+        animateTurn(fromX, fromY, targetX, targetY, toNext, animDuration, commit = true)
+    }
+
     private fun animateTurnCancel(toNext: Boolean, fromX: Float, fromY: Float) {
         val w = widthPx.toFloat()
-        val targetX = if (toNext) w else 0f
-        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 220
-            interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                val t = it.animatedFraction
-                touch.x = fromX + (targetX - fromX) * t
-                touch.y = fromY + (heightPx * 0.78f - fromY) * t
-                animating = true
-                dragFromRight = toNext
-                moved = true
-                invalidate()
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    animating = false
-                    invalidate()
-                }
-                override fun onAnimationCancel(animation: android.animation.Animator) {
-                    animating = false
-                    invalidate()
-                }
-            })
-        }
-        animator.start()
+        val h = heightPx.toFloat()
+        val targetX = if (toNext) w - 1f else 1f
+        val targetY = h * 0.82f
+        animateTurn(fromX, fromY, targetX, targetY, toNext, 220L, commit = false)
     }
 
     override fun onDetachedFromWindow() {
