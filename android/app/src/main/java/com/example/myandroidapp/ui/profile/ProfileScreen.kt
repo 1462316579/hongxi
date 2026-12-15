@@ -142,9 +142,9 @@ fun ProfileScreen(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onMessages) { AppIcon("notifications_rounded", contentDescription = "消息中心", tint = Color(0xFF666666)) }
-            IconButton(onClick = onScanTv) { AppIcon("photo_camera_outlined", contentDescription = "扫一扫", tint = Color(0xFF666666)) }
-            IconButton(onClick = onToggleTheme) { AppIcon("brightness_6_rounded", contentDescription = "切换主题", tint = Color(0xFF666666)) }
+            IconButton(onClick = onMessages) { AppIcon("notifications_rounded", contentDescription = "消息中心", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onScanTv) { AppIcon("qr_code_scanner_rounded", contentDescription = "扫一扫", tint = MaterialTheme.colorScheme.onSurface) }
+            IconButton(onClick = onToggleTheme) { AppIcon("dark_mode_rounded", contentDescription = "切换主题", tint = MaterialTheme.colorScheme.onSurface) }
         }
 
         // 用户信息块
@@ -246,9 +246,9 @@ fun ProfileScreen(
             }
         }
 
-        // 观看历史（对齐 maccms10-app：在快捷功能上方，三列预览）
+        // 播放历史（对齐 maccms10-app：在快捷功能上方，三列预览）
         Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("观看历史", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827), modifier = Modifier.weight(1f).clickable(onClick = onHistory))
+            Text("播放历史", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).clickable(onClick = onHistory))
             IconButton(onClick = onHistory) { AppIcon("chevron_right_rounded", contentDescription = "更多", tint = Color(0xFF9CA3AF)) }
         }
         if (history.isEmpty()) {
@@ -267,11 +267,11 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        // 快捷功能（5个）
+        // 快捷功能（5个，对齐 maccms10-app 图标）
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             val actions = listOf(
                 Triple("favorite_rounded", "喜欢") { if (loggedIn) onLikes() else onLogin() },
-                Triple("favorite_border", "收藏") { if (loggedIn) onFavorites() else onLogin() },
+                Triple("bookmark_border_rounded", "收藏") { if (loggedIn) onFavorites() else onLogin() },
                 Triple("card_giftcard_rounded", "任务中心") { if (loggedIn) onTasks() else onLogin() },
                 Triple("download_rounded", "我的下载") { onDownloads() },
                 Triple("settings_rounded", "设置中心") { onSettings() },
