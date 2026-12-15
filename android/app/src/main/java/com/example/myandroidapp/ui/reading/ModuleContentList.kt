@@ -109,8 +109,12 @@ fun ModuleContentList(
             val list = res.list.map { v ->
                 BookItem(id = v.vodId, name = v.vodName, pic = v.vodPic, remarks = v.vodRemarks, score = v.vodScore)
             }
-            val t = if (res.total > 0) res.total else res.pagecount
-            return list to t
+            val pageCount = when {
+                res.pagecount > 0 -> res.pagecount
+                res.total > 0 -> ((res.total + 19) / 20)
+                else -> if (list.size >= 20) target + 1 else target
+            }
+            return list to pageCount
         }
         return if (mid == 2) {
             val (list, t) = repo.fetchNovelList(typeId = category, keyword = "", page = target)
@@ -132,7 +136,7 @@ fun ModuleContentList(
                 items = if (refresh) list else (items + list).distinctBy { it.id }
                 total = t
                 page = target
-                hasMore = items.size < t && list.isNotEmpty()
+                hasMore = page < t && list.isNotEmpty()
                 loading = false
                 loadingMore = false
                 error = null
