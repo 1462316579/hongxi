@@ -647,7 +647,7 @@ fun VideoDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                                    listOf("简介" to 0, "评论" to 1, "影评${if (reviews.size > 0) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
+                                    listOf("简介" to 0, "评论${if (comments.size > 0) " ${comments.size}" else ""}" to 1, "影评${if (reviews.size > 0) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
                                         val selected = tab == i
                                         Column(
                                             modifier = Modifier.padding(end = 24.dp).clickable { tab = i }.padding(top = 12.dp),
@@ -1201,7 +1201,7 @@ fun VideoDetailScreen(
 
     if (showReviewSheet) {
         ModalBottomSheet(onDismissRequest = { if (!submittingReview) showReviewSheet = false }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).imePadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("发表影评", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = { if (!submittingReview) showReviewSheet = false }) {
@@ -1219,52 +1219,82 @@ fun VideoDetailScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     for (i in 0 until 5) {
-                        val value = (i + 1) * 2f
-                        val filled = myReviewScore >= value
-                        Box(
-                            modifier = Modifier.size(44.dp).clickable { myReviewScore = value },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AppIcon(
-                                "star_rounded",
-                                contentDescription = "${value.toInt()}分",
-                                tint = if (filled) Color(0xFFFFB300) else Color(0xFFDDDDDD),
-                                size = 34.sp
-                            )
+                        val leftValue = i * 2f + 1f
+                        val rightValue = i * 2f + 2f
+                        val full = myReviewScore >= rightValue
+                        val half = !full && myReviewScore >= leftValue
+                        Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            // base empty star
+                            AppIcon("star_rounded", contentDescription = null, tint = if (full || half) Color(0xFFFFD89A) else Color(0xFFDDDDDD), size = 34.sp)
+                            if (full) {
+                                AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFFFB300), size = 34.sp)
+                            } else if (half) {
+                                // approximate half by clipping left half overlay
+                                Box(Modifier.width(17.dp).height(34.dp).align(Alignment.CenterStart).clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))) {
+                                    AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFFFB300), size = 34.sp)
+                                }
+                            }
+                            Row(Modifier.matchParentSize()) {
+                                Box(Modifier.weight(1f).fillMaxHeight().clickable { myReviewScore = leftValue })
+                                Box(Modifier.weight(1f).fillMaxHeight().clickable { myReviewScore = rightValue })
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = {
-                        if (myReviewScore <= 0f || submittingReview) return@Button
-                        submittingReview = true
-                        scope.launch {
-                            runCatching {
-                                api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to myReviewScore.toInt()))
-                            }.onSuccess { res ->
-                                val code = res.get("code")?.takeIf { !it.isJsonNull }?.asInt ?: -1
-                                val msg = res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: ""
-                                if (code == 0 || code == 200 || msg.contains("成功")) {
-                                    showReviewSheet = false
-                                    myReviewScore = 0f
-                                    loadReviews()
-                                    loadScoreAverage()
-                                } else {
-                                    android.widget.Toast.makeText(context, msg.ifBlank { "评分失败" }, android.widget.Toast.LENGTH_SHORT).show()
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = reviewInput,
+                    onValueChange = { if (it.length <= 200) reviewInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("发表你的看法，给这部剧打个分吧～", fontSize = 13.sp, color = Color(0xFF9CA3AF)) },
+                    minLines = 4,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = Color(0xFF2F7DF6),
+                        unfocusedContainerColor = Color(0xFFF6F7FA),
+                        focusedContainerColor = Color(0xFFF6F7FA)
+                    )
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    Text("${reviewInput.length}/200", fontSize = 12.sp, color = Color(0xFF9CA3AF))
+                    Spacer(Modifier.width(10.dp))
+                    Button(
+                        onClick = {
+                            if (myReviewScore <= 0f || submittingReview) return@Button
+                            val content = reviewInput.trim()
+                            submittingReview = true
+                            scope.launch {
+                                runCatching {
+                                    api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to myReviewScore.toInt(), "content" to content))
+                                }.onSuccess { res ->
+                                    val code = res.get("code")?.takeIf { !it.isJsonNull }?.asInt ?: -1
+                                    val msg = res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                                    if (code == 0 || code == 200 || msg.contains("成功")) {
+                                        showReviewSheet = false
+                                        myReviewScore = 0f
+                                        reviewInput = ""
+                                        loadReviews()
+                                        loadScoreAverage()
+                                    } else {
+                                        android.widget.Toast.makeText(context, msg.ifBlank { "评分失败" }, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }.onFailure {
+                                    android.widget.Toast.makeText(context, "评分失败", android.widget.Toast.LENGTH_SHORT).show()
                                 }
-                            }.onFailure {
-                                android.widget.Toast.makeText(context, "评分失败", android.widget.Toast.LENGTH_SHORT).show()
+                                submittingReview = false
                             }
-                            submittingReview = false
-                        }
-                    },
-                    enabled = myReviewScore > 0f && !submittingReview,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6))
-                ) {
-                    Text(if (submittingReview) "提交中..." else "提交评分", color = Color.White)
+                        },
+                        enabled = myReviewScore > 0f && !submittingReview,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6), disabledContainerColor = Color(0x802F7DF6)),
+                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                    ) {
+                        Text(if (submittingReview) "发送中..." else "发送", color = Color.White)
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
             }
