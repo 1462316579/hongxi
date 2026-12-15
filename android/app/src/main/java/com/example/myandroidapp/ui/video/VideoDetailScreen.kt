@@ -1104,7 +1104,7 @@ fun VideoDetailScreen(
                             }
                         }
                         if (reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无影评，快来写下第一条吧", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                        if (!reviewsLoading && reviews.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("暂无评分，快来打个分吧", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                         items(reviews, key = { "r-${it.hashCode()}-${it.get("review_id")?.toString() ?: it.get("comment_id")?.toString() ?: ""}" }) { r ->
                             ReviewRow(r = r, onLike = {
                                 val id = r.get("review_id")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: return@ReviewRow
@@ -1242,11 +1242,19 @@ fun VideoDetailScreen(
                         scope.launch {
                             runCatching {
                                 api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to myReviewScore.toInt()))
-                            }.onSuccess {
-                                showReviewSheet = false
-                                myReviewScore = 0f
-                                loadReviews()
-                                loadScoreAverage()
+                            }.onSuccess { res ->
+                                val code = res.get("code")?.takeIf { !it.isJsonNull }?.asInt ?: -1
+                                val msg = res.get("msg")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                                if (code == 0 || code == 200 || msg.contains("成功")) {
+                                    showReviewSheet = false
+                                    myReviewScore = 0f
+                                    loadReviews()
+                                    loadScoreAverage()
+                                } else {
+                                    android.widget.Toast.makeText(context, msg.ifBlank { "评分失败" }, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }.onFailure {
+                                android.widget.Toast.makeText(context, "评分失败", android.widget.Toast.LENGTH_SHORT).show()
                             }
                             submittingReview = false
                         }
