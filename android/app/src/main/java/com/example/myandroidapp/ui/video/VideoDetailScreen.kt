@@ -203,6 +203,15 @@ fun VideoDetailScreen(
                     reviews = if (reset) mapped else (reviews + mapped)
                     reviewPage = pageToLoad
                     reviewHasMore = mapped.size >= 30
+
+                    val scores = reviews.mapNotNull { r ->
+                        r.get("score")?.takeIf { !it.isJsonNull }?.asInt
+                            ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt
+                            ?: r.get("score")?.takeIf { !it.isJsonNull }?.asString?.toDoubleOrNull()?.toInt()
+                    }.filter { it > 0 }
+                    if (scores.isNotEmpty()) {
+                        avgScore = String.format("%.1f", scores.average())
+                    }
                 }
             reviewsLoading = false
         }
@@ -230,12 +239,11 @@ fun VideoDetailScreen(
                 d != null && d.isJsonPrimitive -> d.asString.trim()
                 else -> r.str("score", "average", "avg", "vod_score")
             }
-            if (fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
+            val hasReviewScores = reviews.any { rv ->
+                (rv.get("score")?.takeIf { !it.isJsonNull }?.asInt ?: rv.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt ?: 0) > 0
+            }
+            if (!hasReviewScores && fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
                 avgScore = fromApi
-            } else if (avgScore.isBlank()) {
-                // keep detail.vodScore if any
-                val fallback = detail?.vodScore?.trim().orEmpty()
-                if (fallback.isNotBlank() && fallback != "0" && fallback != "0.0") avgScore = fallback
             }
         }
         runCatching { api.getHot(limit = 12) }.onSuccess { res ->
@@ -1046,7 +1054,7 @@ fun VideoDetailScreen(
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            if (reviews.isNotEmpty()) "${reviews.size} 条影评" else "暂无评分",
+                                            if (reviews.isNotEmpty()) "${reviews.size} 人评分" else "暂无评分",
                                             fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
