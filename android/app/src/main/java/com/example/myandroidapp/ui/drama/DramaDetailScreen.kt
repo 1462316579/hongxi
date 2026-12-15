@@ -8,6 +8,7 @@ import android.net.Uri
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -86,7 +88,13 @@ fun DramaDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val interactionRepo = remember { InteractionRepository() }
     var isFav by remember { mutableStateOf(false) }
-    LaunchedEffect(vodId) { viewModel.load(vodId); isFav = interactionRepo.isFavorite(vodId, 13) }
+    var isLiked by remember { mutableStateOf(false) }
+    var likeCount by remember { mutableStateOf(0) }
+    LaunchedEffect(vodId) {
+        viewModel.load(vodId)
+        isFav = interactionRepo.isFavorite(vodId, 13)
+        runCatching { interactionRepo.isLiked(vodId, 13) }.onSuccess { isLiked = it }
+    }
 
     val detail = state.detail
     val sources = detail?.playList.orEmpty()
@@ -210,27 +218,51 @@ fun DramaDetailScreen(
                     modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
                 )
 
-                // 右侧操作列（对齐短剧详情交互）
+                // 右侧操作列（对齐 maccms10-app drama_page.dart）
                 if (!isFullscreen) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 120.dp),
+                            .padding(end = 12.dp, bottom = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        ActionIconBubble(icon = if (isFav) "favorite_rounded" else "favorite_border", text = if (isFav) "已收藏" else "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) {
+                        ActionIconBubble(icon = "swap_horiz_rounded", text = "换源", tint = Color.White) {
+                            if (sources.size > 1) showSourceSheet = true else android.widget.Toast.makeText(context, "暂无其他播放源", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        ActionIconBubble(icon = "star_rounded", text = "收藏", tint = if (isFav) Color(0xFFFFC107) else Color.White) {
                             scope.launch {
                                 runCatching { interactionRepo.toggleFavorite(detail.vodId, detail.vodName, detail.vodPic, mid = 13, currentlyFav = isFav) }
                                     .onSuccess { isFav = it; android.widget.Toast.makeText(context, if (it) "已收藏" else "已取消收藏", android.widget.Toast.LENGTH_SHORT).show() }
                                     .onFailure { android.widget.Toast.makeText(context, "操作失败", android.widget.Toast.LENGTH_SHORT).show() }
                             }
                         }
-                        ActionIconBubble(icon = "chat_bubble_outline_rounded", text = "评论", tint = Color.White) {
+                        ActionIconBubble(icon = "chat_bubble_rounded", text = "评论", tint = Color.White) {
                             onOpenComments(detail.vodId, 13)
                         }
-                        ActionIconBubble(icon = "menu_book_rounded", text = "选集", tint = Color.White) { showEpisodeSheet = true }
-                        ActionIconBubble(icon = "swap_horiz_rounded", text = "换源", tint = Color.White) { if (sources.size > 1) showSourceSheet = true else android.widget.Toast.makeText(context, "暂无其他播放源", android.widget.Toast.LENGTH_SHORT).show() }
+                        ActionIconBubble(icon = "favorite_rounded", text = "点赞", tint = if (isLiked) Color(0xFFFF5252) else Color.White) {
+                            if (!isLiked) {
+                                isLiked = true
+                                likeCount += 1
+                                scope.launch {
+                                    runCatching { interactionRepo.toggleLike(detail.vodId, 13, currentlyLiked = false) }
+                                        .onFailure {
+                                            isLiked = false
+                                            likeCount = (likeCount - 1).coerceAtLeast(0)
+                                        }
+                                }
+                            }
+                        }
+                        ActionIconBubble(icon = "download_rounded", text = "下载", tint = Color.White) {
+                            val ep = episodes.getOrNull(state.episodeIndex)
+                            val url = ep?.url.orEmpty()
+                            if (url.isNotBlank()) {
+                                DownloadManager.enqueue(context, "${detail.vodName}-${ep?.name.orEmpty()}", url, vodName = detail.vodName, vodPic = detail.vodPic, vodId = detail.vodId, mid = 13, episodeName = ep?.name.orEmpty())
+                                android.widget.Toast.makeText(context, "已加入下载任务", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                android.widget.Toast.makeText(context, "暂无可下载地址", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         ActionIconBubble(icon = "share_rounded", text = "分享", tint = Color.White) {
                             val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail.vodName}》") }
                             context.startActivity(Intent.createChooser(shareIntent, "分享"))
@@ -238,30 +270,30 @@ fun DramaDetailScreen(
                     }
                 }
 
-                // 底部信息区
+                // 底部信息区（对齐 maccms10-app）
                 if (!isFullscreen) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-                            .padding(start = 16.dp, end = 84.dp, bottom = 24.dp, top = 40.dp)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+                            .padding(start = 16.dp, end = 86.dp, bottom = 20.dp, top = 40.dp)
                     ) {
-                        Text(detail.vodName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
-                        val meta = listOfNotNull(detail.vodYear.takeIf { it.isNotBlank() }, detail.vodArea.takeIf { it.isNotBlank() }, detail.vodRemarks.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        if (meta.isNotBlank()) Text(meta, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                        Text(detail.vodName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(6.dp))
                         if (detail.vodBlurb.isNotBlank()) {
-                            Text(detail.vodBlurb, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(detail.vodBlurb, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("第 ${state.episodeIndex + 1}/${episodes.size} 集", color = Color.White, fontSize = 12.sp)
-                            if ((source?.show ?: "").isNotBlank()) {
-                                Spacer(Modifier.width(10.dp))
-                                Text(source?.show ?: "", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { showEpisodeSheet = true },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("选集", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.width(6.dp))
+                            Text("第 ${state.episodeIndex + 1}/${episodes.size} 集", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                            Spacer(Modifier.weight(1f))
+                            AppIcon("chevron_right_rounded", contentDescription = null, tint = Color.White, size = 18.sp)
                         }
                     }
                 }
@@ -565,7 +597,7 @@ private fun DramaEpisodePlayerPage(
         if (showSettings) {
             ModalBottomSheet(
                 onDismissRequest = { showSettings = false },
-                containerColor = Color(0xFF1E1E1E),
+                containerColor = Color(0xFFF7F8FA),
             ) {
                 PlaybackSettingsSheet(
                     currentSpeed = selectedSpeed,
@@ -573,7 +605,17 @@ private fun DramaEpisodePlayerPage(
                         selectedSpeed = speed
                         runCatching { exoPlayer.setPlaybackSpeed(speed) }
                     },
-                    onDismiss = { showSettings = false }
+                    onDismiss = { showSettings = false },
+                    onClearScreen = { showSettings = false },
+                    onDownload = {
+                        showSettings = false
+                        if (resolvedUrl.isNotBlank()) {
+                            DownloadManager.enqueue(context, "$title-$episodeName", resolvedUrl, vodName = title, vodPic = "", vodId = 0, mid = 13, episodeName = episodeName)
+                            android.widget.Toast.makeText(context, "已加入下载任务", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "暂无可下载地址", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
         }
@@ -595,17 +637,10 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun ActionIconBubble(icon: String, text: String, tint: Color = Color.White, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick).padding(bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(Color.Black.copy(alpha = 0.35f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(icon, contentDescription = text, tint = tint, size = 22.sp)
-        }
+        AppIcon(icon, contentDescription = text, tint = tint, size = 32.sp)
         Spacer(Modifier.height(4.dp))
         Text(text = text, color = Color.White, fontSize = 11.sp)
     }
@@ -657,34 +692,81 @@ private fun PlaybackSettingsSheet(
     currentSpeed: Float,
     onSpeedChange: (Float) -> Unit,
     onDismiss: () -> Unit,
+    onClearScreen: () -> Unit = {},
+    onDownload: () -> Unit = {},
 ) {
     val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("播放设置", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Spacer(Modifier.height(14.dp))
-        Text("倍速播放", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-        Spacer(Modifier.height(10.dp))
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    Column(modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFBDBDBD)))
+        }
+        Spacer(Modifier.height(20.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color.White
         ) {
-            speeds.forEach { speed ->
-                val selected = currentSpeed == speed
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
-                        .clickable { onSpeedChange(speed) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon("speed_rounded", contentDescription = null, tint = Color(0xFF111827), size = 22.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("倍速", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = if (speed == 1.0f) "1.0x" else "${speed}x",
-                        color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-                        fontSize = 14.sp
-                    )
+                    speeds.forEach { speed ->
+                        val selected = currentSpeed == speed
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) Color.White else Color(0xFFF2F3F5))
+                                .then(if (selected) Modifier.border(1.dp, Color(0xFF222222), RoundedCornerShape(6.dp)) else Modifier)
+                                .clickable { onSpeedChange(speed) }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = if (speed % 1f == 0f) speed.toInt().toString() + ".0" else speed.toString(),
+                                color = if (selected) Color(0xFF111111) else Color(0xFF666666),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
                 }
             }
         }
+        Spacer(Modifier.height(16.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color.White
+        ) {
+            Column {
+                SettingRow(icon = "fullscreen_exit_rounded", title = "清屏播放", onClick = onClearScreen)
+                HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp, modifier = Modifier.padding(start = 50.dp))
+                SettingRow(icon = "picture_in_picture_alt_rounded", title = "小窗模式", trailing = { Text("暂不支持", fontSize = 12.sp, color = Color(0xFF999999)) }, onClick = {})
+                HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp, modifier = Modifier.padding(start = 50.dp))
+                SettingRow(icon = "download_rounded", title = "离线缓存", trailing = { AppIcon("chevron_right_rounded", contentDescription = null, tint = Color(0xFFBDBDBD), size = 16.sp) }, onClick = onDownload)
+                HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp, modifier = Modifier.padding(start = 50.dp))
+                SettingRow(icon = "cast_rounded", title = "投屏", trailing = { AppIcon("chevron_right_rounded", contentDescription = null, tint = Color(0xFFBDBDBD), size = 16.sp) }, onClick = { })
+            }
+        }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SettingRow(icon: String, title: String, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(icon, contentDescription = null, tint = Color(0xFF222222), size = 24.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(title, fontSize = 16.sp, color = Color(0xFF222222), modifier = Modifier.weight(1f))
+        if (trailing != null) trailing()
     }
 }
