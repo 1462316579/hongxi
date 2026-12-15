@@ -582,6 +582,15 @@ fun VideoDetailScreen(
                                         }
                                     }
                                     Spacer(Modifier.weight(1f))
+                                    Text(
+                                        "弹幕",
+                                        color = if (danmakuEnabled) Color(0xFF2FA36B) else Color.White.copy(alpha = 0.85f),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable { danmakuEnabled = !danmakuEnabled }.padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                    IconButton(onClick = { showDanmakuSettingsSheet = true }, modifier = Modifier.size(28.dp)) {
+                                        AppIcon("tune_rounded", contentDescription = "弹幕设置", tint = Color.White, size = 18.sp)
+                                    }
                                     Text("${if (playbackSpeed % 1f == 0f) playbackSpeed.toInt().toString() else playbackSpeed.toString()}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
                                         val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
                                         val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
