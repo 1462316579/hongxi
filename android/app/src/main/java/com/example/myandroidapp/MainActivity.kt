@@ -160,35 +160,35 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("tv_rounded", contentDescription = "视频") },
+                                    icon = { AppIcon(if (currentRoute == "home") "tv_rounded" else "tv_rounded", contentDescription = "视频") },
                                     label = { Text("视频") },
                                     colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "drama",
                                     onClick = { navController.navigate("drama") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("theaters_rounded", contentDescription = "短剧") },
+                                    icon = { AppIcon("movie_rounded", contentDescription = "短剧") },
                                     label = { Text("短剧") },
                                     colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "novel",
                                     onClick = { navController.navigate("novel") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("menu_book_rounded", contentDescription = "小说") },
+                                    icon = { AppIcon(if (currentRoute == "novel") "import_contacts_rounded" else "menu_book_rounded", contentDescription = "小说") },
                                     label = { Text("小说") },
                                     colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "comic",
                                     onClick = { navController.navigate("comic") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("photo_library_outlined", contentDescription = "漫画") },
+                                    icon = { AppIcon("book_rounded", contentDescription = "漫画") },
                                     label = { Text("漫画") },
                                     colors = navColors
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "profile",
                                     onClick = { navController.navigate("profile") { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                                    icon = { AppIcon("person_outline_rounded", contentDescription = "我的") },
+                                    icon = { AppIcon(if (currentRoute == "profile") "person_rounded" else "person_outline_rounded", contentDescription = "我的") },
                                     label = { Text("我的") },
                                     colors = navColors
                                 )
