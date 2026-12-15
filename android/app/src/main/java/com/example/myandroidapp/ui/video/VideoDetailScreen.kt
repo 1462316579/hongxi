@@ -119,6 +119,8 @@ fun VideoDetailScreen(
     var reviewPage by remember { mutableIntStateOf(1) }
     var commentHasMore by remember { mutableStateOf(false) }
     var reviewHasMore by remember { mutableStateOf(false) }
+    var commentTotal by remember { mutableIntStateOf(0) }
+    var reviewTotal by remember { mutableIntStateOf(0) }
     var commentSort by remember { mutableStateOf("最新") }
     var reviews by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var reviewInput by remember { mutableStateOf("") }
@@ -188,15 +190,26 @@ fun VideoDetailScreen(
             commentsLoading = true
             runCatching { api.getComments(vodId = vodId, mid = 1, page = pageToLoad, limit = 30) }
                 .onSuccess { res ->
+                    val dataObj = when {
+                        res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
+                        else -> null
+                    }
                     val list = when {
                         res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
-                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                        dataObj?.has("list") == true && dataObj.get("list").isJsonArray -> dataObj.getAsJsonArray("list")
                         res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
                         else -> com.google.gson.JsonArray()
                     }
                     val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
                     val merged = if (reset) mapped else (comments + mapped)
                     comments = if (commentSort == "最热") merged.sortedByDescending { it.get("comment_up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: it.get("up")?.takeIf { e -> !e.isJsonNull }?.asInt ?: 0 } else merged
+                    val total = listOfNotNull(
+                        dataObj?.get("total")?.takeIf { !it.isJsonNull }?.asInt,
+                        dataObj?.get("count")?.takeIf { !it.isJsonNull }?.asInt,
+                        res.get("total")?.takeIf { !it.isJsonNull }?.asInt,
+                        res.get("count")?.takeIf { !it.isJsonNull }?.asInt,
+                    ).firstOrNull() ?: 0
+                    commentTotal = if (total > 0) total else merged.size
                     commentPage = pageToLoad
                     commentHasMore = mapped.size >= 30
                 }
@@ -230,14 +243,26 @@ fun VideoDetailScreen(
             reviewsLoading = true
             runCatching { api.getReviews(vodId = vodId, mid = 1, page = pageToLoad, limit = 30) }
                 .onSuccess { res ->
+                    val dataObj = when {
+                        res.has("data") && res.get("data").isJsonObject -> res.getAsJsonObject("data")
+                        else -> null
+                    }
                     val list = when {
                         res.has("data") && res.get("data").isJsonArray -> res.getAsJsonArray("data")
-                        res.has("data") && res.get("data").isJsonObject && res.getAsJsonObject("data").has("list") -> res.getAsJsonObject("data").getAsJsonArray("list")
+                        dataObj?.has("list") == true && dataObj.get("list").isJsonArray -> dataObj.getAsJsonArray("list")
                         res.has("list") && res.get("list").isJsonArray -> res.getAsJsonArray("list")
                         else -> com.google.gson.JsonArray()
                     }
                     val mapped = list.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
-                    reviews = if (reset) mapped else (reviews + mapped)
+                    val merged = if (reset) mapped else (reviews + mapped)
+                    reviews = merged
+                    val total = listOfNotNull(
+                        dataObj?.get("total")?.takeIf { !it.isJsonNull }?.asInt,
+                        dataObj?.get("count")?.takeIf { !it.isJsonNull }?.asInt,
+                        res.get("total")?.takeIf { !it.isJsonNull }?.asInt,
+                        res.get("count")?.takeIf { !it.isJsonNull }?.asInt,
+                    ).firstOrNull() ?: 0
+                    reviewTotal = if (total > 0) total else merged.size
                     reviewPage = pageToLoad
                     reviewHasMore = mapped.size >= 30
                 }
@@ -720,7 +745,7 @@ fun VideoDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                                    listOf("简介" to 0, "评论${if (comments.size > 0) " ${comments.size}" else ""}" to 1, "影评${if (reviews.size > 0) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
+                                    listOf("简介" to 0, "评论${if (commentTotal > 0) " $commentTotal" else ""}" to 1, "影评${if (reviewTotal > 0) " $reviewTotal" else ""}" to 2).forEach { (label, i) ->
                                         val selected = tab == i
                                         Column(
                                             modifier = Modifier.padding(end = 24.dp).clickable { tab = i }.padding(top = 12.dp),
@@ -1049,7 +1074,7 @@ fun VideoDetailScreen(
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("全部评论", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Spacer(Modifier.width(6.dp))
-                                Text("${comments.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${if (commentTotal > 0) commentTotal else comments.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.weight(1f))
                                 listOf("最新", "最热").forEach { opt ->
                                     val sel = commentSort == opt
@@ -1140,7 +1165,7 @@ fun VideoDetailScreen(
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            if (reviews.isNotEmpty()) "${reviews.size} 人评分" else "暂无评分",
+                                            if ((reviewTotal > 0) || reviews.isNotEmpty()) "${if (reviewTotal > 0) reviewTotal else reviews.size} 人评分" else "暂无评分",
                                             fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
