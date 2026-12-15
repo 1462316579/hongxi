@@ -186,6 +186,25 @@ fun VideoDetailScreen(
         }
     }
 
+    fun loadScoreAverage() {
+        scope.launch {
+            runCatching { api.getScoreAverage(vodId = vodId, mid = 1) }.onSuccess { r ->
+                fun JsonObject.str(vararg keys: String): String = keys.firstNotNullOfOrNull { k ->
+                    get(k)?.takeIf { !it.isJsonNull }?.let { v -> if (v.isJsonPrimitive) v.asString.trim().takeIf { t -> t.isNotBlank() } else null }
+                }.orEmpty()
+                val d = r.get("data")
+                val fromApi = when {
+                    d != null && d.isJsonObject -> d.asJsonObject.let { o -> o.str("score", "average", "avg", "vod_score").ifBlank { o.str("data") } }
+                    d != null && d.isJsonPrimitive -> d.asString.trim()
+                    else -> r.str("score", "average", "avg", "vod_score")
+                }
+                if (fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
+                    avgScore = fromApi
+                }
+            }
+        }
+    }
+
     fun loadReviews(reset: Boolean = true) {
         scope.launch {
             if (reset) { reviewPage = 1; reviewHasMore = false }
@@ -203,15 +222,6 @@ fun VideoDetailScreen(
                     reviews = if (reset) mapped else (reviews + mapped)
                     reviewPage = pageToLoad
                     reviewHasMore = mapped.size >= 30
-
-                    val scores = reviews.mapNotNull { r ->
-                        r.get("score")?.takeIf { !it.isJsonNull }?.asInt
-                            ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt
-                            ?: r.get("score")?.takeIf { !it.isJsonNull }?.asString?.toDoubleOrNull()?.toInt()
-                    }.filter { it > 0 }
-                    if (scores.isNotEmpty()) {
-                        avgScore = String.format("%.1f", scores.average())
-                    }
                 }
             reviewsLoading = false
         }
@@ -239,11 +249,11 @@ fun VideoDetailScreen(
                 d != null && d.isJsonPrimitive -> d.asString.trim()
                 else -> r.str("score", "average", "avg", "vod_score")
             }
-            val hasReviewScores = reviews.any { rv ->
-                (rv.get("score")?.takeIf { !it.isJsonNull }?.asInt ?: rv.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt ?: 0) > 0
-            }
-            if (!hasReviewScores && fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
+            if (fromApi.isNotBlank() && fromApi != "0" && fromApi != "0.0") {
                 avgScore = fromApi
+            } else if (avgScore.isBlank()) {
+                val fallback = detail?.vodScore?.trim().orEmpty()
+                if (fallback.isNotBlank() && fallback != "0" && fallback != "0.0") avgScore = fallback
             }
         }
         runCatching { api.getHot(limit = 12) }.onSuccess { res ->
@@ -1136,7 +1146,7 @@ fun VideoDetailScreen(
                                                 if (text.isBlank()) return@Button
                                                 scope.launch {
                                                     runCatching { api.addReview(mapOf("vod_id" to vodId, "mid" to 1, "score" to reviewScore.toInt(), "review_content" to text)) }
-                                                        .onSuccess { reviewInput = ""; loadReviews() }
+                                                        .onSuccess { reviewInput = ""; loadReviews(); loadScoreAverage() }
                                                 }
                                             },
                                             shape = RoundedCornerShape(10.dp)
