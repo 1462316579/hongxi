@@ -96,7 +96,7 @@ fun TaskCenterScreen(onBack: () -> Unit) {
 
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
-            title = { Text("任务中心", fontWeight = FontWeight.Bold) },
+            title = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("任务中心", fontWeight = FontWeight.Bold) } },
             navigationIcon = { IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回") } },
             actions = { IconButton(onClick = { load() }) { AppIcon("refresh_rounded", contentDescription = "刷新") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
