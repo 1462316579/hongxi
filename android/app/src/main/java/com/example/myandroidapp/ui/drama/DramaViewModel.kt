@@ -29,6 +29,12 @@ data class DramaUiState(
     val selectedSort: String = "new",
 )
 
+private data class DramaListCache(
+    val items: List<VideoItem>,
+    val page: Int,
+    val pageCount: Int,
+)
+
 class DramaViewModel(
     private val repository: DramaRepository = DramaRepository(),
 ) : ViewModel() {
@@ -37,20 +43,38 @@ class DramaViewModel(
     val uiState: StateFlow<DramaUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private val listCache = mutableMapOf<String, DramaListCache>()
+    private val extendCache = mutableMapOf<Int, List<String>>()
 
     init {
         loadCategories()
-        loadList(refresh = true)
+        restoreOrLoad()
+    }
+
+    private fun cacheKey(s: DramaUiState = _uiState.value): String {
+        return "cat=${s.selectedCategoryId}|kw=${s.keyword}|class=${s.selectedClass}|sort=${s.selectedSort}"
     }
 
     fun loadCategories() {
         viewModelScope.launch {
+            if (_uiState.value.categories.isNotEmpty()) return@launch
             val cats = runCatching { repository.fetchCategories(mid = 13) }.getOrDefault(emptyList())
             val finalCats = if (cats.isNotEmpty()) cats else runCatching { repository.fetchCategories(mid = 0) }.getOrDefault(emptyList())
             if (finalCats.isNotEmpty()) {
                 _uiState.update { it.copy(categories = finalCats) }
             }
         }
+    }
+
+    private fun restoreOrLoad() {
+        val key = cacheKey()
+        val cached = listCache[key]
+        if (cached != null && cached.items.isNotEmpty()) {
+            _uiState.update { it.copy(items = cached.items, page = cached.page, pageCount = cached.pageCount, loading = false, loadingMore = false, refreshing = false, error = null) }
+            return
+        }
+        _uiState.update { it.copy(page = 1, items = emptyList(), error = null) }
+        loadList(refresh = true)
     }
 
     fun selectCategory(typeId: Int) {
@@ -61,25 +85,25 @@ class DramaViewModel(
                 page = 1,
                 items = emptyList(),
                 error = null,
-                extendClasses = emptyList(),
+                extendClasses = extendCache[typeId].orEmpty(),
                 selectedClass = "全部",
                 selectedSort = "new",
             )
         }
         loadExtendOptions(typeId)
-        loadList(refresh = true)
+        restoreOrLoad()
     }
 
     fun selectClass(className: String) {
         if (className == _uiState.value.selectedClass) return
         _uiState.update { it.copy(selectedClass = className, page = 1, items = emptyList(), error = null) }
-        loadList(refresh = true)
+        restoreOrLoad()
     }
 
     fun selectSort(sort: String) {
         if (sort == _uiState.value.selectedSort) return
         _uiState.update { it.copy(selectedSort = sort, page = 1, items = emptyList(), error = null) }
-        loadList(refresh = true)
+        restoreOrLoad()
     }
 
     private fun loadExtendOptions(typeId: Int) {
@@ -87,9 +111,14 @@ class DramaViewModel(
             _uiState.update { it.copy(extendClasses = emptyList()) }
             return
         }
+        extendCache[typeId]?.let { cached ->
+            _uiState.update { cur -> if (cur.selectedCategoryId != typeId) cur else cur.copy(extendClasses = cached) }
+            return
+        }
         viewModelScope.launch {
             val options = runCatching { repository.fetchExtendOptions(typeId = typeId, mid = 13) }
                 .getOrDefault(com.example.myandroidapp.data.model.ExtendOptions())
+            extendCache[typeId] = options.classes
             _uiState.update { cur ->
                 if (cur.selectedCategoryId != typeId) cur else cur.copy(extendClasses = options.classes)
             }
@@ -99,12 +128,14 @@ class DramaViewModel(
     fun submitSearch(keyword: String) {
         val k = keyword.trim()
         _uiState.update { it.copy(keyword = k, page = 1, items = emptyList(), error = null) }
-        loadList(refresh = true)
+        restoreOrLoad()
     }
 
     fun refresh() {
         val typeId = _uiState.value.selectedCategoryId
+        listCache.remove(cacheKey())
         _uiState.update { it.copy(refreshing = true, page = 1) }
+        extendCache.remove(typeId)
         loadExtendOptions(typeId)
         loadList(refresh = true)
     }
@@ -152,10 +183,12 @@ class DramaViewModel(
             }.onSuccess { (list, pageCount) ->
                 _uiState.update { cur ->
                     val merged = if (refresh) list else (cur.items + list).distinctBy { it.vodId }
+                    val nextPageCount = pageCount.coerceAtLeast(1)
+                    listCache[cacheKey(cur)] = DramaListCache(items = merged, page = targetPage, pageCount = nextPageCount)
                     cur.copy(
                         items = merged,
                         page = targetPage,
-                        pageCount = pageCount.coerceAtLeast(1),
+                        pageCount = nextPageCount,
                         loading = false,
                         loadingMore = false,
                         refreshing = false,

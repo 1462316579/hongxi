@@ -81,18 +81,6 @@ fun DramaScreen(
     val isFeedMode = state.selectedCategoryId == 0 && state.keyword.isBlank()
     LaunchedEffect(isFeedMode) { DramaTabState.isFeedMode = isFeedMode }
 
-    val shouldLoadMore by remember {
-        derivedStateOf {
-            val total = gridState.layoutInfo.totalItemsCount
-            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && lastVisible >= total - 4
-        }
-    }
-
-    LaunchedEffect(shouldLoadMore, state.loading, state.loadingMore, state.refreshing, isFeedMode) {
-        if (!isFeedMode && shouldLoadMore) viewModel.loadNextPage()
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()

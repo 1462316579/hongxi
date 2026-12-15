@@ -49,6 +49,18 @@ private fun parseExtends(obj: JsonObject): Map<String, List<String>> {
     }
 }
 
+private data class ModuleListCache(
+    val items: List<BookItem>,
+    val page: Int,
+    val total: Int,
+    val hasMore: Boolean,
+)
+private object ModuleContentCache {
+    val categories = mutableMapOf<Int, List<CategoryItem>>()
+    val lists = mutableMapOf<String, ModuleListCache>()
+    val extends = mutableMapOf<String, Map<String, List<String>>>()
+}
+
 @Composable
 fun ModuleContentList(
     title: String,
@@ -60,13 +72,13 @@ fun ModuleContentList(
     val repo = remember { ReadingRepository() }
     val scope = rememberCoroutineScope()
 
-    var categories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+    var categories by remember { mutableStateOf(ModuleContentCache.categories[mid].orEmpty()) }
     var category by remember { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<BookItem>>(emptyList()) }
     var page by remember { mutableIntStateOf(1) }
     var total by remember { mutableIntStateOf(0) }
     var hasMore by remember { mutableStateOf(true) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var extendsOptions by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
@@ -86,11 +98,25 @@ fun ModuleContentList(
     val sortOptions: List<Pair<String, String>> = emptyList()
     val chipList = listOf(0 to "推荐") + categories.map { it.typeId to it.typeName }
 
+    fun cacheKey(cat: Int = category): String {
+        val cls = classSelected ?: ""
+        val area = areaSelected ?: ""
+        val year = yearSelected ?: ""
+        val lang = langSelected ?: ""
+        return "mid=$mid|cat=$cat|cls=$cls|area=$area|year=$year|lang=$lang|sort=$sortSelected"
+    }
+
     fun loadExtends(id: Int) {
         if (id <= 0) { extendsOptions = emptyMap(); return }
+        val extKey = "$mid|$id"
+        ModuleContentCache.extends[extKey]?.let { extendsOptions = it; return }
         scope.launch {
             runCatching { api.getVodExtends(typeId = id, mid = mid) }
-                .onSuccess { obj -> extendsOptions = parseExtends(obj) }
+                .onSuccess { obj ->
+                    val parsed = parseExtends(obj)
+                    ModuleContentCache.extends[extKey] = parsed
+                    extendsOptions = parsed
+                }
                 .onFailure { }
         }
     }
@@ -126,7 +152,7 @@ fun ModuleContentList(
     }
 
     fun load(refresh: Boolean) {
-        if (loadingMore) return
+        if (loading || loadingMore) return
         val target = if (refresh) 1 else page + 1
         if (!refresh && !hasMore) return
         scope.launch {
@@ -137,6 +163,7 @@ fun ModuleContentList(
                 total = t
                 page = target
                 hasMore = page < t && list.isNotEmpty()
+                ModuleContentCache.lists[cacheKey()] = ModuleListCache(items = items, page = page, total = total, hasMore = hasMore)
                 loading = false
                 loadingMore = false
                 error = null
@@ -148,6 +175,25 @@ fun ModuleContentList(
         }
     }
 
+    fun restoreOrLoad(cat: Int = category) {
+        val key = cacheKey(cat)
+        val cached = ModuleContentCache.lists[key]
+        if (cached != null && cached.items.isNotEmpty()) {
+            items = cached.items
+            page = cached.page
+            total = cached.total
+            hasMore = cached.hasMore
+            loading = false
+            loadingMore = false
+            error = null
+            return
+        }
+        page = 1
+        hasMore = true
+        items = emptyList()
+        load(true)
+    }
+
     fun selectCategory(id: Int) {
         if (category == id) return
         category = id
@@ -156,23 +202,25 @@ fun ModuleContentList(
         yearSelected = null
         langSelected = null
         sortSelected = "new"
-        extendsOptions = emptyMap()
-        page = 1
-        hasMore = true
-        items = emptyList()
-        load(true)
+        extendsOptions = ModuleContentCache.extends["$mid|$id"].orEmpty()
+        error = null
+        restoreOrLoad(id)
         if (id > 0) loadExtends(id)
     }
 
     LaunchedEffect(Unit) {
-        val cats = runCatching { api.getTypes(mid = mid) }.getOrNull()?.let { res ->
-            res.data.orEmpty().ifEmpty { res.list.orEmpty() }
-        }.orEmpty().filter { c -> c.typeId > 0 }
-        val finalCats = if (cats.isNotEmpty()) cats else runCatching { api.getTypes(mid = 0) }.getOrNull()?.let { res ->
-            res.data.orEmpty().ifEmpty { res.list.orEmpty() }
-        }.orEmpty().filter { c -> c.typeId > 0 }
-        categories = finalCats
-        load(true)
+        if (categories.isEmpty()) {
+            val cats = runCatching { api.getTypes(mid = mid) }.getOrNull()?.let { res ->
+                res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+            }.orEmpty().filter { c -> c.typeId > 0 }
+            val finalCats = if (cats.isNotEmpty()) cats else runCatching { api.getTypes(mid = 0) }.getOrNull()?.let { res ->
+                res.data.orEmpty().ifEmpty { res.list.orEmpty() }
+            }.orEmpty().filter { c -> c.typeId > 0 }
+            categories = finalCats
+            ModuleContentCache.categories[mid] = finalCats
+        }
+        restoreOrLoad(category)
+        if (category > 0) loadExtends(category)
     }
 
     val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -236,22 +284,22 @@ fun ModuleContentList(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 4.dp)) {
                 if (classOptions.isNotEmpty()) {
                     FilterRow(options = listOf("全部") + classOptions, selected = classSelected ?: "全部") { t ->
-                        classSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                        classSelected = if (t == "全部") null else t; error = null; restoreOrLoad()
                     }
                 }
                 if (areaOptions.isNotEmpty()) {
                     FilterRow(options = listOf("全部") + areaOptions, selected = areaSelected ?: "全部") { t ->
-                        areaSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                        areaSelected = if (t == "全部") null else t; error = null; restoreOrLoad()
                     }
                 }
                 if (yearOptions.isNotEmpty()) {
                     FilterRow(options = listOf("全部") + yearOptions, selected = yearSelected ?: "全部") { t ->
-                        yearSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                        yearSelected = if (t == "全部") null else t; error = null; restoreOrLoad()
                     }
                 }
                 if (langOptions.isNotEmpty()) {
                     FilterRow(options = listOf("全部") + langOptions, selected = langSelected ?: "全部") { t ->
-                        langSelected = if (t == "全部") null else t; page = 1; hasMore = true; load(true)
+                        langSelected = if (t == "全部") null else t; error = null; restoreOrLoad()
                     }
                 }
                 // 排序行
@@ -260,7 +308,7 @@ fun ModuleContentList(
                 ) {
                     sortOptions.forEach { (label, key) ->
                         val selected = sortSelected == key
-                        FilterTag(text = label, selected = selected) { sortSelected = key; page = 1; hasMore = true; load(true) }
+                        FilterTag(text = label, selected = selected) { sortSelected = key; error = null; restoreOrLoad() }
                     }
                 }
             }
@@ -292,13 +340,6 @@ fun ModuleContentList(
                         )
                     }
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                        LaunchedEffect(items.size, hasMore, loadingMore, loading) {
-                            if (hasMore && !loadingMore && !loading) {
-                                // footer visible => load next page
-                                val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                                if (last >= items.size - 6) load(false)
-                            }
-                        }
                         if (loadingMore) {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
