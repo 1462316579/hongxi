@@ -614,7 +614,8 @@ fun VideoDetailScreen(
                 if (isFullscreen) {
                     PlayerBlock(Modifier.fillMaxSize())
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize().background(if (tab == 0) Color(0xFFF6F7F9) else MaterialTheme.colorScheme.background)) {
+                    Column(Modifier.fillMaxSize()) {
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(if (tab == 0) Color(0xFFF6F7F9) else Color.White)) {
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
 
                 stickyHeader {
@@ -622,25 +623,45 @@ fun VideoDetailScreen(
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.Bottom
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("详情" to 0, "评论 ${comments.size}" to 1, "影评 ${reviews.size}" to 2).forEach { (label, i) ->
-                                    val selected = tab == i
-                                    Column(
-                                        modifier = Modifier.padding(end = 28.dp).clickable { tab = i }.padding(top = 12.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                                    listOf("简介" to 0, "评论" to 1, "影评${if (reviews.size > 0) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
+                                        val selected = tab == i
+                                        Column(
+                                            modifier = Modifier.padding(end = 24.dp).clickable { tab = i }.padding(top = 12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (selected) Color(0xFF2F7DF6) else Color(0xFF4B5563)
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            Box(
+                                                Modifier.height(3.dp).width(20.dp).clip(RoundedCornerShape(2.dp))
+                                                    .background(if (selected) Color(0xFF2F7DF6) else Color.Transparent)
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color(0xFFF3F4F6),
+                                        modifier = Modifier.clickable { danmakuEnabled = !danmakuEnabled }
                                     ) {
                                         Text(
-                                            text = label,
-                                            fontSize = if (selected) 16.sp else 15.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selected) Color(0xFF111827) else Color(0xFF6B7280)
+                                            "发送弹幕",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF9CA3AF),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
-                                        Spacer(Modifier.height(10.dp))
-                                        Box(
-                                            Modifier.height(3.dp).width(24.dp).clip(RoundedCornerShape(2.dp))
-                                                .background(if (selected) Color(0xFF2FA36B) else Color.Transparent)
-                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    IconButton(onClick = { showDanmakuSettingsSheet = true }, modifier = Modifier.size(28.dp)) {
+                                        AppIcon("chat_bubble_outline_rounded", contentDescription = "弹幕设置", tint = Color(0xFF6B7280), size = 20.sp)
                                     }
                                 }
                             }
@@ -970,54 +991,6 @@ fun VideoDetailScreen(
                                 }
                             }
                         }
-                        item {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 1.dp
-                            ) {
-                                Column(Modifier.padding(12.dp)) {
-                                    if (replyTo != null) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("回复 @$replyName", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                                            Spacer(Modifier.weight(1f))
-                                            Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.clickable { replyTo = null; replyName = "" })
-                                        }
-                                        Spacer(Modifier.height(8.dp))
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(34.dp).background(Color(0xFFE8EEF7), RoundedCornerShape(17.dp)), contentAlignment = Alignment.Center) {
-                                            Text((SessionManager.user?.displayName?.firstOrNull()?.toString() ?: "我"), fontSize = 12.sp, color = Color(0xFF5B6B82), fontWeight = FontWeight.Bold)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        OutlinedTextField(
-                                            value = commentInput,
-                                            onValueChange = { commentInput = it },
-                                            modifier = Modifier.weight(1f),
-                                            placeholder = { Text(if (replyTo != null) "回复 $replyName..." else "说点什么...") },
-                                            maxLines = 3,
-                                            shape = RoundedCornerShape(12.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Button(
-                                            onClick = {
-                                                val text = commentInput.trim()
-                                                if (text.isBlank()) return@Button
-                                                scope.launch {
-                                                    runCatching {
-                                                        api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
-                                                    }.onSuccess {
-                                                        commentInput = ""; replyTo = null; replyName = ""; loadComments()
-                                                    }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) { Text("发送") }
-                                    }
-                                }
-                            }
-                        }
                         if (commentsLoading) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                         items(comments, key = { "c-${it.hashCode()}-${it.get("comment_id")?.toString() ?: ""}" }) { c ->
                             CommentRow(
@@ -1080,17 +1053,29 @@ fun VideoDetailScreen(
                                     }
                                     Box(Modifier.width(1.dp).height(72.dp).background(Color(0xFFE5E7EB)))
                                     Spacer(Modifier.width(14.dp))
-                                    Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        val labels = mapOf(5 to "佳作", 4 to "不错", 3 to "还行", 2 to "一般", 1 to "较差")
+                                        val counts = (1..5).associateWith { star ->
+                                            reviews.count { r ->
+                                                val sc = r.get("score")?.takeIf { !it.isJsonNull }?.asInt
+                                                    ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt
+                                                    ?: r.get("score")?.takeIf { !it.isJsonNull }?.asString?.toIntOrNull() ?: 0
+                                                val bucket = ((sc / 2.0) + 0.5).toInt().coerceIn(1, 5)
+                                                bucket == star && sc > 0
+                                            }
+                                        }
+                                        val maxCount = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
                                         for (star in 5 downTo 1) {
+                                            val c = counts[star] ?: 0
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text("$star", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Spacer(Modifier.width(4.dp))
-                                                AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFFFB300), size = 10.sp)
+                                                Text("${star}星 ${labels[star]}", fontSize = 10.sp, color = Color(0xFF6B7280), modifier = Modifier.width(52.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFF0F0F0))) {
-                                                    val frac = if (reviews.isEmpty()) 0f else 0f
-                                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color(0xFFFFB300), RoundedCornerShape(3.dp)))
+                                                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFEDEDED))) {
+                                                    val frac = if (maxCount > 0) c.toFloat() / maxCount.toFloat() else 0f
+                                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color(0xFF333333), RoundedCornerShape(3.dp)))
                                                 }
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("$c", fontSize = 10.sp, color = Color(0xFF6B7280), modifier = Modifier.width(12.dp))
                                             }
                                         }
                                     }
@@ -1173,8 +1158,78 @@ fun VideoDetailScreen(
                     }
                 }
                     }
+
+                    // 底部固定互动栏（对齐 maccms10-app）
+                    if (tab == 1) {
+                        Surface(color = Color.White, shadowElevation = 6.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = commentInput,
+                                    onValueChange = { commentInput = it },
+                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    placeholder = { Text(if (replyTo != null) "回复 $replyName..." else "发表你的评论...", fontSize = 13.sp, color = Color(0xFF9CA3AF)) },
+                                    shape = RoundedCornerShape(22.dp),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        unfocusedBorderColor = Color(0xFFE5E7EB),
+                                        focusedBorderColor = Color(0xFF2F7DF6),
+                                        unfocusedContainerColor = Color(0xFFF9FAFB),
+                                        focusedContainerColor = Color(0xFFF9FAFB)
+                                    )
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Button(
+                                    onClick = {
+                                        val text = commentInput.trim()
+                                        if (text.isBlank()) return@Button
+                                        scope.launch {
+                                            runCatching {
+                                                api.addComment(mapOf("vod_id" to vodId, "mid" to 1, "comment_content" to text, "comment_pid" to (replyTo ?: 0)))
+                                            }.onSuccess {
+                                                commentInput = ""; replyTo = null; replyName = ""; loadComments()
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6)),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                ) { Text("发送", color = Color.White, fontSize = 14.sp) }
+                            }
+                        }
+                    } else if (tab == 2) {
+                        Surface(color = Color.White, shadowElevation = 6.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).navigationBarsPadding(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .background(Color(0xFFF9FAFB), RoundedCornerShape(22.dp))
+                                        .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(22.dp))
+                                        .clickable { /* focus review input in card */ }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text("发表你的看法，给这部剧打个分吧～", fontSize = 13.sp, color = Color(0xFF9CA3AF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Button(
+                                    onClick = { /* scroll to review input / open */ },
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F7DF6)),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                ) { Text("评分", color = Color.White, fontSize = 14.sp) }
+                            }
+                        }
+                    }
                 }
             }
+        }
         }
     }
 
@@ -1599,24 +1654,24 @@ private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: ()
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFE5E7EB)),
+                Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF2F7DF6)),
                 contentAlignment = Alignment.Center
             ) {
                 val avatarUrl = com.example.myandroidapp.data.api.ApiClient.resolveUrl(avatar)
                 if (avatarUrl.isNotBlank() && (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://"))) {
                     coil.compose.AsyncImage(model = avatarUrl, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 } else {
-                    AppIcon("person_rounded", contentDescription = null, tint = Color(0xFF9CA3AF), size = 18.sp)
+                    AppIcon("person_rounded", contentDescription = null, tint = Color.White, size = 20.sp)
                 }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, fontSize = 13.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(name, fontSize = 14.sp, color = Color(0xFF111827), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     if (time.isNotBlank()) Text(time, fontSize = 12.sp, color = Color(0xFF9CA3AF))
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
+                Text(content, fontSize = 13.sp, color = Color(0xFF4B5563), lineHeight = 18.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("回复", fontSize = 12.sp, color = Color(0xFF9CA3AF), modifier = Modifier.clickable { onReply(c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0, name) })
@@ -1696,10 +1751,18 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
         Spacer(Modifier.height(4.dp))
-        Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon("thumb_up_alt_outlined", contentDescription = null, tint = Color(0xFF9CA3AF), size = 14.sp)
-            Spacer(Modifier.width(4.dp))
-            Text(if (likes > 0) "$likes" else "有用", fontSize = 12.sp, color = Color(0xFF9CA3AF))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon("thumb_up_alt_outlined", contentDescription = null, tint = Color(0xFF9CA3AF), size = 14.sp)
+                Spacer(Modifier.width(4.dp))
+                Text("$likes", fontSize = 12.sp, color = Color(0xFF9CA3AF))
+            }
+            Spacer(Modifier.width(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIcon("flag_rounded", contentDescription = null, tint = Color(0xFF9CA3AF), size = 14.sp)
+                Spacer(Modifier.width(4.dp))
+                Text("举报", fontSize = 12.sp, color = Color(0xFF9CA3AF))
+            }
         }
     }
 }
