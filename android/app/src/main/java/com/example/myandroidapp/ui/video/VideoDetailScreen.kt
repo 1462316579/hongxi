@@ -1776,11 +1776,15 @@ private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                 Spacer(Modifier.height(2.dp))
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     val filled = (score / 2.0).coerceIn(0.0, 5.0)
                     repeat(5) { i ->
                         val on = i < filled.toInt()
                         AppIcon("star_rounded", contentDescription = null, tint = if (on) Color(0xFFFFB300) else Color(0xFFDDDDDD), size = 12.sp)
+                    }
+                    if (score > 0) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(String.format("%.1f", score.toFloat()), fontSize = 11.sp, color = Color(0xFFFFB300))
                     }
                 }
             }
