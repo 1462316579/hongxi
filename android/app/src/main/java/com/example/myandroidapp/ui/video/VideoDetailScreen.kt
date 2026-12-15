@@ -126,6 +126,21 @@ fun VideoDetailScreen(
     var showReviewSheet by remember { mutableStateOf(false) }
     var myReviewScore by remember { mutableFloatStateOf(0f) }
     var submittingReview by remember { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler(enabled = isFullscreen || isLocked || showSourceSheet || showEpisodeSheet || showDownloadSheet || showDanmakuSettingsSheet || showBlurbSheet || showReviewSheet || showCreateWatchDialog) {
+        when {
+            showCreateWatchDialog && !creatingWatchRoom -> showCreateWatchDialog = false
+            showReviewSheet -> showReviewSheet = false
+            showDanmakuSettingsSheet -> showDanmakuSettingsSheet = false
+            showBlurbSheet -> showBlurbSheet = false
+            showDownloadSheet -> showDownloadSheet = false
+            showEpisodeSheet -> showEpisodeSheet = false
+            showSourceSheet -> showSourceSheet = false
+            isLocked -> { isLocked = false }
+            isFullscreen -> isFullscreen = false
+            else -> onBack()
+        }
+    }
     var avgScore by remember { mutableStateOf("") }
     var recommendItems by remember { mutableStateOf<List<com.example.myandroidapp.data.model.VideoItem>>(emptyList()) }
 
@@ -300,7 +315,50 @@ fun VideoDetailScreen(
 
     LaunchedEffect(detail?.vodId, episodeIndex, sourceIndex) {
         val d = detail ?: return@LaunchedEffect
-        interactionRepo.reportHistory(d.vodId, d.vodName, d.vodPic, mid = 1, episodeIndex = episodeIndex, context = context)
+        interactionRepo.reportHistory(d.vodId, d.vodName, d.vodPic, mid = 1, episodeIndex = episodeIndex, progress = 0, duration = 0, playSource = selectedSource?.name.orEmpty(), context = context)
+    }
+
+    // 周期上报播放进度（后端同步）
+    LaunchedEffect(detail?.vodId, episodeIndex, sourceIndex, playing) {
+        val d = detail ?: return@LaunchedEffect
+        while (true) {
+            val pos = (exoPlayer.currentPosition.coerceAtLeast(0L) / 1000L).toInt()
+            val dur = (exoPlayer.duration.coerceAtLeast(0L) / 1000L).toInt()
+            interactionRepo.reportHistory(
+                vodId = d.vodId,
+                name = d.vodName,
+                pic = d.vodPic,
+                mid = 1,
+                episodeIndex = episodeIndex,
+                progress = pos,
+                duration = dur,
+                playSource = selectedSource?.name.orEmpty(),
+                context = context
+            )
+            if (!playing) break
+            kotlinx.coroutines.delay(10_000)
+        }
+    }
+
+    DisposableEffect(detail?.vodId, episodeIndex, sourceIndex) {
+        onDispose {
+            val d = detail ?: return@onDispose
+            val pos = (exoPlayer.currentPosition.coerceAtLeast(0L) / 1000L).toInt()
+            val dur = (exoPlayer.duration.coerceAtLeast(0L) / 1000L).toInt()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                interactionRepo.reportHistory(
+                    vodId = d.vodId,
+                    name = d.vodName,
+                    pic = d.vodPic,
+                    mid = 1,
+                    episodeIndex = episodeIndex,
+                    progress = pos,
+                    duration = dur,
+                    playSource = selectedSource?.name.orEmpty(),
+                    context = context
+                )
+            }
+        }
     }
 
     DisposableEffect(exoPlayer) {

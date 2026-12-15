@@ -139,6 +139,18 @@ fun DramaDetailScreen(
                 var isFullscreen by remember { mutableStateOf(false) }
                 val activity = context as? Activity
 
+                androidx.activity.compose.BackHandler(enabled = isFullscreen || showEpisodeSheet || showSourceSheet) {
+                    when {
+                        showSourceSheet -> showSourceSheet = false
+                        showEpisodeSheet -> showEpisodeSheet = false
+                        isFullscreen -> {
+                            isFullscreen = false
+                            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        }
+                        else -> onBack()
+                    }
+                }
+
                 // 同步 pager -> viewmodel
                 LaunchedEffect(pagerState.currentPage) {
                     if (pagerState.currentPage != state.episodeIndex) {

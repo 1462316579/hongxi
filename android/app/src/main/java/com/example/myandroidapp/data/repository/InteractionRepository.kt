@@ -15,12 +15,32 @@ class InteractionRepository {
         return code == 1 || code == 200 || (code == 0 && (msg == "success" || msg == "ok"))
     }
 
-    suspend fun reportHistory(vodId: Int, name: String, pic: String, mid: Int = 13, episodeIndex: Int = 0, progress: Int = 0, context: Context? = null) {
+    suspend fun reportHistory(
+        vodId: Int,
+        name: String,
+        pic: String,
+        mid: Int = 13,
+        episodeIndex: Int = 0,
+        progress: Int = 0,
+        duration: Int = 0,
+        playSource: String = "",
+        context: Context? = null,
+    ) {
         if (context != null) {
             runCatching { HistoryStore.add(context, LocalHistoryItem(vodId = vodId, name = name, pic = pic, mid = mid, episodeIndex = episodeIndex, progress = progress)) }
         }
         runCatching {
-            api.addHistory(mapOf("vod_id" to vodId, "name" to name, "pic" to pic, "mid" to mid, "episode_index" to episodeIndex, "progress" to progress))
+            api.addHistory(mapOf(
+                "vod_id" to vodId,
+                "name" to name,
+                "pic" to pic,
+                "mid" to mid,
+                "episode_index" to episodeIndex,
+                "progress" to progress,
+                "play_progress" to progress,
+                "play_duration" to duration,
+                "play_source" to playSource,
+            ))
         }
     }
 
