@@ -434,7 +434,15 @@ fun NovelReaderScreen(artId: Int, title: String, initialChapterIndex: Int = -1, 
                                 IconButton(onClick = onBack) {
                                     AppIcon("arrow_back_rounded", contentDescription = "返回", tint = barFg, size = 22.sp)
                                 }
-                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    current?.name ?: title,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = barFg,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
                                 TextButton(onClick = {
                                     scope.launch { runCatching { interactionRepo.toggleFavorite(artId, title, "", mid = 2, currentlyFav = isFav) }.onSuccess { isFav = it } }
                                 }) {

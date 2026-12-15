@@ -53,6 +53,8 @@ fun appIconVector(name: String): ImageVector {
         "lock_open_rounded" -> Lucide.LockOpen
         "cast_rounded" -> Lucide.Cast
         "more_horiz_rounded", "more_vert_rounded" -> Lucide.Ellipsis
+        "menu_rounded" -> Lucide.Menu
+        "settings_outlined" -> Lucide.Settings
         "play_arrow_rounded", "play_circle_filled_rounded" -> Lucide.Play
         "pause_rounded" -> Lucide.Pause
         "fullscreen_rounded" -> Lucide.Maximize

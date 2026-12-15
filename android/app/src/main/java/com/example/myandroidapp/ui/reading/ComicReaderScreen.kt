@@ -260,11 +260,14 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
 
                         if (showControls) {
                             Surface(color = Color.Black.copy(alpha = 0.60f), modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
-                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White, size = 22.sp) }
                                     Text(current?.name ?: title, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                    IconButton(onClick = { scope.launch { runCatching { interactionRepo.toggleFavorite(mangaId, title, "", mid = 12, currentlyFav = isFav) }.onSuccess { isFav = it } } }) { AppIcon(if (isFav) "favorite_rounded" else "favorite_border", contentDescription = "收藏", tint = if (isFav) Color(0xFFFF6B81) else Color.White) }
-                                    IconButton(onClick = { showCatalog = true }) { AppIcon("menu_book_rounded", contentDescription = "目录", tint = Color.White) }
+                                    TextButton(onClick = { scope.launch { runCatching { interactionRepo.toggleFavorite(mangaId, title, "", mid = 12, currentlyFav = isFav) }.onSuccess { isFav = it } } }) {
+                                        AppIcon(if (isFav) "bookmark_rounded" else "bookmark_border_rounded", contentDescription = null, tint = Color.White, size = 20.sp)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("加入书架", color = Color.White, fontSize = 14.sp)
+                                    }
                                     IconButton(onClick = {
                                         if (images.isNotEmpty()) {
                                             com.example.myandroidapp.data.download.DownloadManager.enqueueComicChapter(
@@ -276,9 +279,7 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                                             )
                                             android.widget.Toast.makeText(context, "已加入下载：${images.size}张图片", android.widget.Toast.LENGTH_SHORT).show()
                                         }
-                                    }) { AppIcon("download_rounded", contentDescription = "下载", tint = Color.White) }
-                                    IconButton(onClick = { val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《$title》") }; context.startActivity(Intent.createChooser(shareIntent, "分享")) }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
-                                    IconButton(onClick = { showSettings = true }) { AppIcon("settings_rounded", contentDescription = "设置", tint = Color.White) }
+                                    }) { AppIcon("download_rounded", contentDescription = "下载", tint = Color.White, size = 22.sp) }
                                 }
                             }
                         }
@@ -313,9 +314,9 @@ fun ComicReaderScreen(mangaId: Int, title: String, initialChapterIndex: Int = -1
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                        ComicBottomMenuItem("menu_book_rounded", "目录") { showCatalog = true }
+                                        ComicBottomMenuItem("menu_rounded", "目录") { showCatalog = true }
                                         ComicBottomMenuItem("swap_horiz_rounded", "换源") { showSourceSheet = true }
-                                        ComicBottomMenuItem("settings_rounded", "设置") { showSettings = true }
+                                        ComicBottomMenuItem("settings_outlined", "设置") { showSettings = true }
                                     }
                                 }
                             }
