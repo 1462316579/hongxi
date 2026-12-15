@@ -618,32 +618,33 @@ fun VideoDetailScreen(
                         item { PlayerBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
 
                 stickyHeader {
-                    Surface(color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            listOf("详情" to 0, "评论${if (comments.isNotEmpty()) " ${comments.size}" else ""}" to 1, "影评${if (reviews.isNotEmpty()) " ${reviews.size}" else ""}" to 2).forEach { (label, i) ->
-                                val selected = tab == i
-                                Column(
-                                    modifier = Modifier.padding(end = 20.dp).clickable { tab = i },
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = if (selected) 20.sp else 16.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Box(
-                                        Modifier.height(3.dp).width(32.dp).background(
-                                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                            RoundedCornerShape(2.dp)
+                    Surface(color = Color.White) {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                listOf("详情" to 0, "评论 ${comments.size}" to 1, "影评 ${reviews.size}" to 2).forEach { (label, i) ->
+                                    val selected = tab == i
+                                    Column(
+                                        modifier = Modifier.padding(end = 28.dp).clickable { tab = i }.padding(top = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = if (selected) 16.sp else 15.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selected) Color(0xFF111827) else Color(0xFF6B7280)
                                         )
-                                    )
+                                        Spacer(Modifier.height(10.dp))
+                                        Box(
+                                            Modifier.height(3.dp).width(24.dp).clip(RoundedCornerShape(2.dp))
+                                                .background(if (selected) Color(0xFF2FA36B) else Color.Transparent)
+                                        )
+                                    }
                                 }
                             }
+                            HorizontalDivider(color = Color(0xFFF0F0F0))
                         }
                     }
                 }
