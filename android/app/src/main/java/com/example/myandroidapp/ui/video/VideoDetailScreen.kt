@@ -1580,11 +1580,14 @@ private fun ActionIcon(
 private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: () -> Unit, onDelete: () -> Unit) {
     val name = c.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: c.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
     val content = c.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: c.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val time = c.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: c.get("time")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val likes = c.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+    val time = c.get("time")?.takeIf { !it.isJsonNull }?.asString ?: c.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val likes = c.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("up")?.takeIf { !it.isJsonNull }?.asInt ?: c.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val uid = c.get("user_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
     val myId = SessionManager.user?.id ?: 0
     val initial = name.trim().firstOrNull()?.toString() ?: "用"
+    val avatar = listOf("user_portrait", "avatar", "user_avatar", "pic").firstNotNullOfOrNull { k ->
+        c.get(k)?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    }.orEmpty()
     val replies = when {
         c.get("children")?.isJsonArray == true -> c.getAsJsonArray("children")
         c.get("reply")?.isJsonArray == true -> c.getAsJsonArray("reply")
@@ -1593,103 +1596,110 @@ private fun CommentRow(c: JsonObject, onReply: (Int, String) -> Unit, onLike: ()
         else -> com.google.gson.JsonArray()
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(36.dp).background(Color(0xFFE8EEF7), RoundedCornerShape(18.dp)),
+                Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFE5E7EB)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(initial, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5B6B82))
+                val avatarUrl = com.example.myandroidapp.data.api.ApiClient.resolveUrl(avatar)
+                if (avatarUrl.isNotBlank() && (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://"))) {
+                    coil.compose.AsyncImage(model = avatarUrl, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                } else {
+                    AppIcon("person_rounded", contentDescription = null, tint = Color(0xFF9CA3AF), size = 18.sp)
+                }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.weight(1f))
-                    if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(name, fontSize = 13.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    if (time.isNotBlank()) Text(time, fontSize = 12.sp, color = Color(0xFF9CA3AF))
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
                 Spacer(Modifier.height(6.dp))
-                Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
-                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("赞 $likes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onLike))
-                    Text("回复", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { onReply(c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0, name) })
+                    Text("回复", fontSize = 12.sp, color = Color(0xFF9CA3AF), modifier = Modifier.clickable { onReply(c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0, name) })
+                    Text(if (likes > 0) "赞 $likes" else "赞", fontSize = 12.sp, color = Color(0xFF9CA3AF), modifier = Modifier.clickable(onClick = onLike))
                     if (myId > 0 && uid == myId) {
                         Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onDelete))
                     }
                 }
 
                 if (replies.size() > 0) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Column(
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFFF7F8FA), RoundedCornerShape(10.dp)).padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         replies.forEach { el ->
                             val r = el.takeIf { it.isJsonObject }?.asJsonObject ?: return@forEach
-                            val rName = r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
+                            val rName = r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: "匿名用户"
                             val rContent = r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-                            val rTo = r.get("reply_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("to_name")?.takeIf { !it.isJsonNull }?.asString ?: ""
                             val rId = r.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: (c.get("comment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0)
-                            Text(
-                                text = if (rTo.isNotBlank()) "$rName 回复 $rTo：$rContent" else "$rName：$rContent",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.clickable { onReply(rId, rName) }
-                            )
+                            Row(modifier = Modifier.clickable { onReply(rId, rName) }) {
+                                Text("$rName：", fontSize = 13.sp, color = Color(0xFF6B7280))
+                                Text(rContent, fontSize = 13.sp, color = Color(0xFF111827))
+                            }
                         }
                     }
                 }
             }
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
 }
 
 @Composable
 private fun ReviewRow(r: JsonObject, onLike: () -> Unit) {
-    val name = r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: "用户"
-    val content = r.get("review_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val score = r.get("score")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
-    val likes = r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
-    val initial = name.trim().firstOrNull()?.toString() ?: "用"
-    val scoreNum = score.toFloatOrNull()
+    val name = r.get("user_name")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_name")?.takeIf { !it.isJsonNull }?.asString ?: "匿名用户"
+    val content = r.get("review_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_content")?.takeIf { !it.isJsonNull }?.asString ?: r.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val score = r.get("score")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_score")?.takeIf { !it.isJsonNull }?.asInt ?: (r.get("score")?.takeIf { !it.isJsonNull }?.asString?.toIntOrNull() ?: 0)
+    val time = r.get("time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("comment_time")?.takeIf { !it.isJsonNull }?.asString ?: r.get("create_time")?.takeIf { !it.isJsonNull }?.asString ?: ""
+    val likes = r.get("up_count")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("likes")?.takeIf { !it.isJsonNull }?.asInt ?: r.get("comment_up")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+    val avatar = listOf("user_portrait", "avatar", "user_avatar", "pic").firstNotNullOfOrNull { k ->
+        r.get(k)?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    }.orEmpty()
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        HorizontalDivider(color = Color(0xFFE5E7EB))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(36.dp).background(Color(0xFFFFF4E5), RoundedCornerShape(18.dp)),
+                Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFE5E7EB)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(initial, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB7791F))
+                val avatarUrl = com.example.myandroidapp.data.api.ApiClient.resolveUrl(avatar)
+                if (avatarUrl.isNotBlank() && (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://"))) {
+                    coil.compose.AsyncImage(model = avatarUrl, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                } else {
+                    AppIcon("person_rounded", contentDescription = null, tint = Color(0xFF9CA3AF), size = 16.sp)
+                }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.width(8.dp))
-                    if (score.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AppIcon("star_rounded", contentDescription = null, tint = Color(0xFFF59E0B), size = 14.sp)
-                            Spacer(Modifier.width(2.dp))
-                            Text(score, color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
+                Spacer(Modifier.height(2.dp))
+                Row {
+                    val filled = (score / 2.0).coerceIn(0.0, 5.0)
+                    repeat(5) { i ->
+                        val on = i < filled.toInt()
+                        AppIcon("star_rounded", contentDescription = null, tint = if (on) Color(0xFFFFB300) else Color(0xFFDDDDDD), size = 12.sp)
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon("thumb_up_alt_outlined", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.sp)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (likes > 0) "$likes" else "有用", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (time.isNotBlank()) Text(time, fontSize = 11.sp, color = Color(0xFF9CA3AF))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(content, fontSize = 14.sp, color = Color(0xFF111827), lineHeight = 20.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.clickable(onClick = onLike), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon("thumb_up_alt_outlined", contentDescription = null, tint = Color(0xFF9CA3AF), size = 14.sp)
+            Spacer(Modifier.width(4.dp))
+            Text(if (likes > 0) "$likes" else "有用", fontSize = 12.sp, color = Color(0xFF9CA3AF))
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
 }
