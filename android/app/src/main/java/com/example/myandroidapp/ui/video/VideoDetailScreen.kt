@@ -596,71 +596,84 @@ fun VideoDetailScreen(
                                 }
                             }
                             if (showPlayerControls) {
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
-                            // 顶部渐变 + 返回/分享
+                            // 顶部渐变
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(72.dp)
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
-                                    .align(Alignment.TopCenter)
+                                    .fillMaxHeight()
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.78f))))
                             )
+
+                            // 顶部栏
                             Row(
                                 modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(onClick = onBack) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
-                                Text(detail?.vodName ?: "", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                IconButton(onClick = { if (isFullscreen) isFullscreen = false else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(detail?.vodName ?: "", color = Color.White, maxLines = 1, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    val srcName = selectedSource?.name.orEmpty()
+                                    val epName = current?.name ?: "第${episodeIndex + 1}集"
+                                    if (srcName.isNotBlank() || episodes.isNotEmpty()) {
+                                        Text(
+                                            listOfNotNull(srcName.takeIf { it.isNotBlank() }, if (episodes.isNotEmpty()) epName else null).joinToString(" · "),
+                                            color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp, maxLines = 1
+                                        )
+                                    }
+                                }
                                 IconButton(onClick = {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "我在看《${detail?.vodName.orEmpty()}》") }
                                     context.startActivity(Intent.createChooser(shareIntent, "分享"))
-                                }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White) }
+                                }) { AppIcon("share_rounded", contentDescription = "分享", tint = Color.White, size = 20.sp) }
+                                IconButton(onClick = { showDownloadSheet = true }) { AppIcon("download_rounded", contentDescription = "下载", tint = Color.White, size = 20.sp) }
+                                IconButton(onClick = { isFullscreen = !isFullscreen }) {
+                                    AppIcon(if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded", contentDescription = if (isFullscreen) "退出全屏" else "全屏", tint = Color.White, size = 22.sp)
+                                }
                             }
 
                             // 中间播放/暂停
                             if (!buffering && playError == null) {
                                 IconButton(
                                     onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
-                                    modifier = Modifier.align(Alignment.Center).size(60.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(30.dp))
+                                    modifier = Modifier.align(Alignment.Center).size(64.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(32.dp))
                                 ) {
-                                    AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = if (playing) "暂停" else "播放", tint = Color.White, size = 36.sp)
+                                    AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = if (playing) "暂停" else "播放", tint = Color.White, size = 38.sp)
                                 }
                             }
 
-                            // 底部控制（ExoPlayer，样式贴近 maccms10-app）
+                            // 底部控制
                             Column(
                                 Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 val dur = playerDur.coerceAtLeast(0L)
                                 val pos = playerPos.coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(formatMs(pos), color = Color.White, fontSize = 12.sp)
-                                    Slider(
-                                        value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
-                                        onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
-                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(20.dp),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = Color.White,
-                                            activeTrackColor = Color(0xFF2FA36B),
-                                            inactiveTrackColor = Color.White.copy(alpha = 0.30f)
-                                        )
+                                Slider(
+                                    value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f,
+                                    onValueChange = { v -> if (dur > 0) { val seekTo = (v * dur).toLong(); playerPos = seekTo; exoPlayer.seekTo(seekTo) } },
+                                    modifier = Modifier.fillMaxWidth().height(20.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color.White,
+                                        activeTrackColor = Color(0xFF2FA36B),
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.30f)
                                     )
-                                    Text(formatMs(dur), color = Color.White, fontSize = 12.sp)
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }, modifier = Modifier.size(32.dp)) {
-                                        AppIcon(if (playing) "pause_rounded" else "play_arrow_rounded", contentDescription = null, tint = Color.White, size = 24.sp)
-                                    }
+                                )
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(formatMs(pos), color = Color.White, fontSize = 11.sp)
+                                    Text("  /  ", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                                    Text(formatMs(dur), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
                                     if (episodeIndex < episodes.size - 1) {
                                         IconButton(onClick = { episodeIndex++ }, modifier = Modifier.size(30.dp)) {
                                             AppIcon("skip_next_rounded", contentDescription = "下一集", tint = Color.White, size = 22.sp)
                                         }
                                     }
                                     Spacer(Modifier.weight(1f))
+                                    if (buffering) {
+                                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.8.dp, color = Color.White)
+                                        Spacer(Modifier.width(10.dp))
+                                    }
                                     Text(
                                         "弹幕",
                                         color = if (danmakuEnabled) Color(0xFF2FA36B) else Color.White.copy(alpha = 0.85f),
@@ -668,20 +681,22 @@ fun VideoDetailScreen(
                                         modifier = Modifier.clickable { danmakuEnabled = !danmakuEnabled }.padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
                                     IconButton(onClick = { showDanmakuSettingsSheet = true }, modifier = Modifier.size(28.dp)) {
-                                        AppIcon("tune_rounded", contentDescription = "弹幕设置", tint = Color.White, size = 18.sp)
+                                        AppIcon("tune_rounded", contentDescription = "弹幕设置", tint = Color.White.copy(alpha = 0.9f), size = 18.sp)
                                     }
-                                    Text("${if (playbackSpeed % 1f == 0f) playbackSpeed.toInt().toString() else playbackSpeed.toString()}x", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable {
-                                        val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
-                                        val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
-                                        playbackSpeed = next
-                                        exoPlayer.setPlaybackSpeed(next)
-                                    }.padding(horizontal = 8.dp, vertical = 4.dp))
-                                    Text("选集", color = Color.White, fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text(
+                                        if (playbackSpeed == 1.0f) "倍速" else "${if (playbackSpeed % 1f == 0f) playbackSpeed.toInt().toString() else playbackSpeed.toString()}x",
+                                        color = if (playbackSpeed == 1.0f) Color.White.copy(alpha = 0.85f) else Color(0xFF2FA36B),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable {
+                                            val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                                            val next = speeds.firstOrNull { it > playbackSpeed + 0.01f } ?: 1.0f
+                                            playbackSpeed = next
+                                            exoPlayer.setPlaybackSpeed(next)
+                                        }.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                    Text("选集", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.clickable { showEpisodeSheet = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                                     IconButton(onClick = { isLocked = true; showPlayerControls = false }, modifier = Modifier.size(30.dp)) {
-                                        AppIcon("lock_rounded", contentDescription = "锁定", tint = Color.White, size = 20.sp)
-                                    }
-                                    IconButton(onClick = { isFullscreen = !isFullscreen }, modifier = Modifier.size(30.dp)) {
-                                        AppIcon(if (isFullscreen) "fullscreen_exit_rounded" else "fullscreen_rounded", contentDescription = if (isFullscreen) "退出全屏" else "全屏", tint = Color.White, size = 20.sp)
+                                        AppIcon("lock_rounded", contentDescription = "锁定", tint = Color.White.copy(alpha = 0.9f), size = 20.sp)
                                     }
                                 }
                             }
