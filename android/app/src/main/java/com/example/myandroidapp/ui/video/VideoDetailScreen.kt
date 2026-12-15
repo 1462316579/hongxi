@@ -315,7 +315,7 @@ fun VideoDetailScreen(
 
     LaunchedEffect(detail?.vodId, episodeIndex, sourceIndex) {
         val d = detail ?: return@LaunchedEffect
-        interactionRepo.reportHistory(d.vodId, d.vodName, d.vodPic, mid = 1, episodeIndex = episodeIndex, progress = 0, duration = 0, playSource = selectedSource?.name.orEmpty(), context = context)
+        interactionRepo.reportHistory(d.vodId, d.vodName, d.vodPic, mid = 1, episodeIndex = episodeIndex, progress = 0, duration = 0, playSource = source?.name.orEmpty(), context = context)
     }
 
     // 周期上报播放进度（后端同步）
@@ -332,7 +332,7 @@ fun VideoDetailScreen(
                 episodeIndex = episodeIndex,
                 progress = pos,
                 duration = dur,
-                playSource = selectedSource?.name.orEmpty(),
+                playSource = source?.name.orEmpty(),
                 context = context
             )
             if (!playing) break
@@ -354,7 +354,7 @@ fun VideoDetailScreen(
                     episodeIndex = episodeIndex,
                     progress = pos,
                     duration = dur,
-                    playSource = selectedSource?.name.orEmpty(),
+                    playSource = source?.name.orEmpty(),
                     context = context
                 )
             }
@@ -612,7 +612,7 @@ fun VideoDetailScreen(
                                 IconButton(onClick = { if (isFullscreen) isFullscreen = false else onBack() }) { AppIcon("arrow_back_rounded", contentDescription = "返回", tint = Color.White) }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(detail?.vodName ?: "", color = Color.White, maxLines = 1, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    val srcName = selectedSource?.name.orEmpty()
+                                    val srcName = source?.name.orEmpty()
                                     val epName = current?.name ?: "第${episodeIndex + 1}集"
                                     if (srcName.isNotBlank() || episodes.isNotEmpty()) {
                                         Text(

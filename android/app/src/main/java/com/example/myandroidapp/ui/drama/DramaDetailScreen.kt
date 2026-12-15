@@ -93,7 +93,7 @@ fun DramaDetailScreen(
     LaunchedEffect(vodId) {
         viewModel.load(vodId)
         isFav = interactionRepo.isFavorite(vodId, 13)
-        runCatching { interactionRepo.isLiked(vodId, 13) }.onSuccess { isLiked = it }
+        isLiked = false
     }
 
     val detail = state.detail
@@ -245,7 +245,7 @@ fun DramaDetailScreen(
                                 isLiked = true
                                 likeCount += 1
                                 scope.launch {
-                                    runCatching { interactionRepo.toggleLike(detail.vodId, 13, currentlyLiked = false) }
+                                    runCatching { interactionRepo.like(detail.vodId, 13) }
                                         .onFailure {
                                             isLiked = false
                                             likeCount = (likeCount - 1).coerceAtLeast(0)

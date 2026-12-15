@@ -64,12 +64,6 @@ fun WatchCreateRoomScreen(
     var results by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showPicker) {
-        if (showPicker && results.isEmpty()) {
-            doSearch()
-        }
-    }
-
     fun doSearch() {
         scope.launch {
             searching = true
@@ -77,6 +71,12 @@ fun WatchCreateRoomScreen(
                 .onSuccess { (list, _) -> results = list }
                 .onFailure { message = it.message ?: "搜索失败" }
             searching = false
+        }
+    }
+
+    LaunchedEffect(showPicker) {
+        if (showPicker && results.isEmpty()) {
+            doSearch()
         }
     }
 

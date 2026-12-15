@@ -74,7 +74,7 @@ fun AccountSecurityScreen(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { repo.fetchUserInfo() }.onSuccess {
+        runCatching { repo.fetchProfile() }.onSuccess {
             SessionManager.token?.let { token -> SessionManager.saveLogin(context, token, it) }
             user = it
         }
@@ -110,7 +110,7 @@ fun AccountSecurityScreen(
             DividerLine()
             InfoRow("邮箱", user?.email?.ifBlank { "未绑定" } ?: "未绑定") { msg = "请在个人资料中绑定邮箱" }
             DividerLine()
-            InfoRow("用户名", user?.userName?.ifBlank { "-" } ?: "-", showArrow = false)
+            InfoRow("用户名", user?.name?.ifBlank { "-" } ?: "-", showArrow = false)
             DividerLine()
             InfoRow("用户ID", user?.id?.toString() ?: "-", showArrow = false)
             DividerLine()
