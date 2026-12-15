@@ -890,13 +890,13 @@ fun VideoDetailScreen(
                                     Surface(shape = RoundedCornerShape(18.dp), color = Color.White, tonalElevation = 0.dp, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                                                    AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                                Box(Modifier.size(22.dp).background(Color(0xFFE9F8FF), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                                                    AppIcon("play_arrow_rounded", contentDescription = null, tint = Color(0xFF00B0F0), size = 14.sp)
                                                 }
                                                 Spacer(Modifier.width(8.dp))
-                                                Text("播放源", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                                Text("播放源", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                                                 Spacer(Modifier.weight(1f))
-                                                Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("共${episodes.size}集", fontSize = 12.sp, color = Color(0xFF6B7280))
                                             }
                                             Spacer(Modifier.height(12.dp))
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -906,14 +906,14 @@ fun VideoDetailScreen(
                                                     Box(modifier = Modifier.padding(top = 6.dp, end = 6.dp)) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                                .then(if (selected) Modifier.border(1.dp, Color(0xFF2FA36B), RoundedCornerShape(10.dp)) else Modifier)
+                                                                .background(if (selected) Color(0xFFE9F8FF) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                                .then(if (selected) Modifier.border(1.dp, Color(0xFF00B0F0), RoundedCornerShape(10.dp)) else Modifier)
                                                                 .clickable { sourceIndex = idx; episodeIndex = 0 }
                                                                 .padding(horizontal = 18.dp, vertical = 8.dp)
                                                         ) {
                                                             Text(
                                                                 src.displayName.ifBlank { "线路${idx + 1}" },
-                                                                color = if (selected) Color(0xFF2FA36B) else Color(0xFF4B5563),
+                                                                color = if (selected) Color(0xFF00B0F0) else Color(0xFF4B5563),
                                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                                 fontSize = 13.sp,
                                                                 maxLines = 1
@@ -923,7 +923,7 @@ fun VideoDetailScreen(
                                                             modifier = Modifier
                                                                 .align(Alignment.TopEnd)
                                                                 .offset(x = 6.dp, y = (-6).dp)
-                                                                .background(if (selected) Color(0xFF2FA36B) else Color(0xFFE5E7EB), RoundedCornerShape(4.dp))
+                                                                .background(if (selected) Color(0xFF00B0F0) else Color(0xFFE5E7EB), RoundedCornerShape(4.dp))
                                                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                                                         ) {
                                                             Text("$count", fontSize = 9.sp, color = if (selected) Color.White else Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
@@ -940,15 +940,15 @@ fun VideoDetailScreen(
                                 Surface(shape = RoundedCornerShape(18.dp), color = Color.White, tonalElevation = 0.dp, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(22.dp).background(Color(0xFFEAF7F1), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                                                AppIcon("menu_book_rounded", contentDescription = null, tint = Color(0xFF2FA36B), size = 14.sp)
+                                            Box(Modifier.size(22.dp).background(Color(0xFFE9F8FF), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                                                AppIcon("menu_book_rounded", contentDescription = null, tint = Color(0xFF00B0F0), size = 14.sp)
                                             }
                                             Spacer(Modifier.width(8.dp))
-                                            Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                            Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                                             Spacer(Modifier.weight(1f))
                                             Row(modifier = Modifier.clickable { showEpisodeSheet = true }, verticalAlignment = Alignment.CenterVertically) {
-                                                Text("展开", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                AppIcon("chevron_right_rounded", contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+                                                Text("展开", fontSize = 13.sp, color = Color(0xFF6B7280))
+                                                AppIcon("chevron_right_rounded", contentDescription = null, tint = Color(0xFF6B7280), size = 16.sp)
                                             }
                                         }
                                         Spacer(Modifier.height(12.dp))
@@ -957,15 +957,15 @@ fun VideoDetailScreen(
                                                 val selected = idx == episodeIndex
                                                 Box(
                                                     modifier = Modifier
-                                                        .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
-                                                        .then(if (selected) Modifier.border(1.dp, Color(0xFF2FA36B), RoundedCornerShape(10.dp)) else Modifier)
+                                                        .background(if (selected) Color(0xFFE9F8FF) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                                        .then(if (selected) Modifier.border(1.dp, Color(0xFF00B0F0), RoundedCornerShape(10.dp)) else Modifier)
                                                         .clickable { episodeIndex = idx }
                                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         ep.name.ifBlank { "第${idx + 1}集" },
-                                                        color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                                        color = if (selected) Color(0xFF00B0F0) else Color(0xFF374151),
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                         fontSize = 13.sp,
                                                         maxLines = 1,
@@ -1666,9 +1666,9 @@ fun VideoDetailScreen(
         ModalBottomSheet(onDismissRequest = { showEpisodeSheet = false }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("选集", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("选集", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                     Spacer(Modifier.weight(1f))
-                    Text("共${episodes.size}集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("共${episodes.size}集", fontSize = 12.sp, color = Color(0xFF6B7280))
                 }
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -1682,14 +1682,15 @@ fun VideoDetailScreen(
                         val selected = idx == episodeIndex
                         Box(
                             modifier = Modifier
-                                .background(if (selected) Color(0xFFEAF7F1) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                .background(if (selected) Color(0xFFE9F8FF) else Color(0xFFF5F6F8), RoundedCornerShape(10.dp))
+                                .then(if (selected) Modifier.border(1.dp, Color(0xFF00B0F0), RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable { episodeIndex = idx; showEpisodeSheet = false }
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 ep.name.ifBlank { "第${idx + 1}集" },
-                                color = if (selected) Color(0xFF2FA36B) else Color(0xFF374151),
+                                color = if (selected) Color(0xFF00B0F0) else Color(0xFF374151),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 13.sp,
                                 maxLines = 1,
@@ -1711,7 +1712,7 @@ fun VideoDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color(0xFF6B7280)
                 )
                 Spacer(Modifier.height(6.dp))
                 sources.forEachIndexed { idx, s ->
@@ -1727,7 +1728,7 @@ fun VideoDetailScreen(
                             s.displayName,
                             fontSize = 18.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) Color(0xFF2F7DF6) else MaterialTheme.colorScheme.onSurface
+                            color = if (selected) Color(0xFF00B0F0) else Color(0xFF111827)
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
